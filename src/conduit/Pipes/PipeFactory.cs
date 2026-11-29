@@ -33,7 +33,8 @@ public class PipeFactory(
     /// <summary>
     /// Builds the final stage-type array for a pipe, sandwiching the pipe's explicitly configured stages
     /// between the globally registered default pre- and post-execution stages, skipping any default stage
-    /// that implements <see cref="IValidationPipeStage"/> when the pipe is excluded from validation.
+    /// that implements <see cref="IValidationPipeStage"/> when the pipe is excluded from validation, and any
+    /// open generic default stage whose constraints the request/response types don't satisfy.
     /// </summary>
     private Type[] BuildStages(PipeDescriptor config, Type requestType, Type responseType)
     {
@@ -50,5 +51,6 @@ public class PipeFactory(
         IEnumerable<Type> stageTypes, bool excludeValidation, Type requestType, Type responseType)
         => stageTypes
             .Where(t => StageMaterializer.IsIncluded(t, excludeValidation))
-            .Select(t => StageMaterializer.Materialize(t, requestType, responseType));
+            .Select(t => StageMaterializer.Materialize(t, requestType, responseType))
+            .OfType<Type>();
 }

@@ -143,6 +143,6 @@ Ranked by how load-bearing the missing feature would likely be for someone porti
 
 5. **Generic handler registration hardening (item 8).** Lower priority: the underlying open-generic-stage mechanism already works (`ValidationStage<,>`), so this is more "expose and harden an existing internal pattern for user handlers, with the same kind of safety limits MediatR added (`MaxGenericTypeParameters` etc.)" than "build a new capability."
 
-Not ranked above, but tracked in `ROADMAP.md`: constrained default stages and the exception action ordering default (see the docs-check file).
+Not ranked above: the exception action ordering default, tracked in `ROADMAP.md`. Constrained default stages (docs-check item 1) are now skipped for requests that don't satisfy their constraints. See the docs-check file.
 
 Not counted as a gap: exception handlers and actions (item 5, implemented per ADR-0016, with the differences listed there), pre/post-processors (item 4) and assembly scanning (item 7) — Conduit already has direct or superior equivalents for both (the `Stage` model natively supports pre/post placement, and `RegisterHandlersFromAssemblyContaining`/`RegisterPipesFromAssemblyContaining`/`AddValidation()` already do reflection-based registration), so porting MediatR usage of those specific features should be largely mechanical.
