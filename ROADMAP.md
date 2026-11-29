@@ -52,6 +52,12 @@ MediatR's default runs exception actions only when no exception handler handled 
 
 **Status**: added 2026-11-26. Medium weight. A design decision, not a bug: choose the default (and whether to offer a switch) and record it in an ADR amending ADR-0016.
 
+
+### 9. Default stages with nested or extra type parameters
+
+MediatR 14.3+ closes an open behavior whose type parameters don't map one-to-one onto `(TRequest, TResponse)`, such as `CachingBehavior<TRequest, TResponse, TKey> where TRequest : ICacheable<TKey>`, by inferring the extra parameters from its constraints (`OpenBehaviorClosingStrategy`). Conduit's `StageMaterializer` maps type parameters by position: two means `(TRequest, TResponse)`, three means `(TRequest, TResponse, THandler)`, and anything else throws (ADR-0021).
+
+**Status**: added 2026-11-30 from the MediatR docs check ([docs/research/mediatr-feature-gap-docs-check.md](docs/research/mediatr-feature-gap-docs-check.md), item 1). Minor weight; build when a consumer needs it.
 ## Not gaps (parity already exists)
 
 - **Pre/post-processors** — Conduit's `Stage` model natively supports pre/post-handler placement (`AddDefaultPreExecutionStage`/`AddDefaultPostExecutionStage`), covering MediatR's `IRequestPreProcessor`/`IRequestPostProcessor` use case.
