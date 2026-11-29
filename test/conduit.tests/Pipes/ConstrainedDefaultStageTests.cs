@@ -12,16 +12,30 @@ public class ConstrainedDefaultStageTests
 {
     public interface ICommand;
 
+    public interface ICommandHandler;
+
+    public interface IAudited;
+
     public class CommandRequest : IRequest<TestResponse>, ICommand;
 
-    public class CommandRequestHandler(ILog logger) : RequestHandler<CommandRequest, TestResponse>(logger)
+    public class CommandRequestHandler(ILog logger) : RequestHandler<CommandRequest, TestResponse>(logger), ICommandHandler
     {
         public override Task<TestResponse> HandleAsync(CommandRequest request, CancellationToken cancellationToken = default)
             => Task.FromResult(new TestResponse { Value = "handled" });
     }
 
-    public class CommandOnlyStage<TRequest, TResponse>(ILog logger) : PipeStage<TRequest, TResponse>(logger)
-        where TRequest : class, IRequest<TResponse>, ICommand
+    public class AuditedResponse : IAudited;
+
+    public class AuditedRequest : IRequest<AuditedResponse>;
+
+    public class AuditedRequestHandler(ILog logger) : RequestHandler<AuditedRequest, AuditedResponse>(logger)
+    {
+        public override Task<AuditedResponse> HandleAsync(AuditedRequest request, CancellationToken cancellationToken = default)
+            => Task.FromResult(new AuditedResponse());
+    }
+
+    public abstract class MarkerStage<TRequest, TResponse>(ILog logger) : PipeStage<TRequest, TResponse>(logger)
+        where TRequest : class, IRequest<TResponse>
         where TResponse : class
     {
         protected override Task<StageResult<TRequest, TResponse>> ExecuteInternalAsync(
@@ -29,88 +43,144 @@ public class ConstrainedDefaultStageTests
             => Task.FromResult(StageResult.WithIndeterminateResult<TRequest, TResponse>(GetType()));
     }
 
-    private static IServiceProvider BuildWithHandlers()
+    public class CommandOnlyStage<TRequest, TResponse>(ILog logger) : MarkerStage<TRequest, TResponse>(logger)
+        where TRequest : class, IRequest<TResponse>, ICommand
+        where TResponse : class;
+
+    public class AuditedResponseOnlyStage<TRequest, TResponse>(ILog logger) : MarkerStage<TRequest, TResponse>(logger)
+        where TRequest : class, IRequest<TResponse>
+        where TResponse : class, IAudited;
+
+    public class CommandHandlerOnlyStage<TRequest, TResponse, THandler>(ILog logger) : MarkerStage<TRequest, TResponse>(logger)
+        where TRequest : class, IRequest<TResponse>
+        where TResponse : class
+        where THandler : ICommandHandler;
+
+    public class HandlerInterfaceConstrainedStage<TRequest, TResponse, THandler>(ILog logger) : MarkerStage<TRequest, TResponse>(logger)
+        where TRequest : class, IRequest<TResponse>
+        where TResponse : class
+        where THandler : IRequestHandler<TRequest, TResponse>;
+
+    public class HandlerAwareStage<TRequest, TResponse, THandler>(ILog logger) : MarkerStage<TRequest, TResponse>(logger)
+        where TRequest : class, IRequest<TResponse>
+        where TResponse : class;
+
+    public class OneParameterStage<T>;
+
+    /// <summary>Explicit stage for a RegisterPipe pipe; returns "piped" so the test can tell the pipe ran.</summary>
+    public class PipedStage<TRequest>(ILog logger) : PipeStage<TRequest, TestResponse>(logger)
+        where TRequest : class, IRequest<TestResponse>
+    {
+        protected override Task<StageResult<TRequest, TestResponse>> ExecuteInternalAsync(
+            Guid instanceId, TRequest request, CancellationToken cancellationToken)
+            => Task.FromResult(StageResult.WithResult<TRequest, TestResponse>(new TestResponse { Value = "piped" }, GetType()));
+    }
+
+    /// <summary>
+    /// Registers <paramref name="defaultStage"/> as a default pre-execution stage (and as an open generic in DI,
+    /// which AddDefaultPreExecutionStage leaves to the caller), then applies <paramref name="register"/>.
+    /// </summary>
+    private static IConduit Build(Type defaultStage, Action<IConduitConfigurationBuilder> register)
     {
         var services = new ServiceCollection();
         services.AddConduit(c =>
         {
-            c.AddDescriptor(new ServiceDescriptor(typeof(CommandOnlyStage<,>), typeof(CommandOnlyStage<,>), ServiceLifetime.Transient));
-            c.AddDefaultPreExecutionStage(typeof(CommandOnlyStage<,>));
-            c.RegisterHandler<TestRequest, TestResponse, TestRequestHandler>();
-            c.RegisterHandler<CommandRequest, TestResponse, CommandRequestHandler>();
+            c.AddDescriptor(new ServiceDescriptor(defaultStage, defaultStage, ServiceLifetime.Transient));
+            c.AddDefaultPreExecutionStage(defaultStage);
+            register(c);
         }, new Mock<ILog>().Object);
-        return services.BuildServiceProvider();
+        return services.BuildServiceProvider().GetRequiredService<IConduit>();
     }
+
+    private static IConduit BuildWithHandlers(Type defaultStage) => Build(defaultStage, c =>
+    {
+        c.RegisterHandler<TestRequest, TestResponse, TestRequestHandler>();
+        c.RegisterHandler<CommandRequest, TestResponse, CommandRequestHandler>();
+        c.RegisterHandler<AuditedRequest, AuditedResponse, AuditedRequestHandler>();
+    });
+
+    private static IConduit BuildWithPipes(Type defaultStage) => Build(defaultStage, c =>
+    {
+        c.RegisterPipe<TestRequest, TestResponse>(p => p.AddStage<PipedStage<TestRequest>>());
+        c.RegisterPipe<CommandRequest, TestResponse>(p => p.AddStage<PipedStage<CommandRequest>>());
+    });
+
+    private static bool Ran<TResponse>(DebugResult<TResponse> result, string stageName)
+        => result.Metrics.Any(m => m.Name.Contains(stageName));
 
     [Fact]
     public async Task RegisterHandler_Should_Skip_A_Constrained_Default_Stage_For_A_Request_That_Does_Not_Satisfy_It()
     {
-        var provider = BuildWithHandlers();
-
-        var result = await provider.GetRequiredService<IConduit>()
-            .PushWithDebugAsync(new TestRequest { Message = "hi" });
+        var result = await BuildWithHandlers(typeof(CommandOnlyStage<,>)).PushWithDebugAsync(new TestRequest { Message = "hi" });
 
         Assert.Equal("hi", result.Response!.Value);
-        Assert.DoesNotContain(result.Metrics, m => m.Name.Contains("CommandOnlyStage"));
+        Assert.False(Ran(result, "CommandOnlyStage"));
     }
 
     [Fact]
     public async Task RegisterHandler_Should_Run_A_Constrained_Default_Stage_For_A_Request_That_Satisfies_It()
     {
-        var provider = BuildWithHandlers();
-
-        var result = await provider.GetRequiredService<IConduit>().PushWithDebugAsync(new CommandRequest());
+        var result = await BuildWithHandlers(typeof(CommandOnlyStage<,>)).PushWithDebugAsync(new CommandRequest());
 
         Assert.Equal("handled", result.Response!.Value);
-        Assert.Contains(result.Metrics, m => m.Name.Contains("CommandOnlyStage"));
-    }
-
-    public class PipeStageForTest(ILog logger) : PipeStage<TestRequest, TestResponse>(logger)
-    {
-        protected override Task<StageResult<TestRequest, TestResponse>> ExecuteInternalAsync(
-            Guid instanceId, TestRequest request, CancellationToken cancellationToken)
-            => Task.FromResult(StageResult.WithResult<TestRequest, TestResponse>(new TestResponse { Value = "piped" }, GetType()));
-    }
-
-    public class CommandPipeStage(ILog logger) : PipeStage<CommandRequest, TestResponse>(logger)
-    {
-        protected override Task<StageResult<CommandRequest, TestResponse>> ExecuteInternalAsync(
-            Guid instanceId, CommandRequest request, CancellationToken cancellationToken)
-            => Task.FromResult(StageResult.WithResult<CommandRequest, TestResponse>(new TestResponse { Value = "piped" }, GetType()));
-    }
-
-    private static IServiceProvider BuildWithPipes()
-    {
-        var services = new ServiceCollection();
-        services.AddConduit(c =>
-        {
-            c.AddDescriptor(new ServiceDescriptor(typeof(CommandOnlyStage<,>), typeof(CommandOnlyStage<,>), ServiceLifetime.Transient));
-            c.AddDefaultPreExecutionStage(typeof(CommandOnlyStage<,>));
-            c.RegisterPipe<TestRequest, TestResponse>(p => p.AddStage<PipeStageForTest>());
-            c.RegisterPipe<CommandRequest, TestResponse>(p => p.AddStage<CommandPipeStage>());
-        }, new Mock<ILog>().Object);
-        return services.BuildServiceProvider();
+        Assert.True(Ran(result, "CommandOnlyStage"));
     }
 
     [Fact]
     public async Task RegisterPipe_Should_Skip_A_Constrained_Default_Stage_For_A_Request_That_Does_Not_Satisfy_It()
     {
-        var provider = BuildWithPipes();
-
-        var result = await provider.GetRequiredService<IConduit>().PushWithDebugAsync(new TestRequest());
+        var result = await BuildWithPipes(typeof(CommandOnlyStage<,>)).PushWithDebugAsync(new TestRequest());
 
         Assert.Equal("piped", result.Response!.Value);
-        Assert.DoesNotContain(result.Metrics, m => m.Name.Contains("CommandOnlyStage"));
+        Assert.False(Ran(result, "CommandOnlyStage"));
     }
 
     [Fact]
     public async Task RegisterPipe_Should_Run_A_Constrained_Default_Stage_For_A_Request_That_Satisfies_It()
     {
-        var provider = BuildWithPipes();
-
-        var result = await provider.GetRequiredService<IConduit>().PushWithDebugAsync(new CommandRequest());
+        var result = await BuildWithPipes(typeof(CommandOnlyStage<,>)).PushWithDebugAsync(new CommandRequest());
 
         Assert.Equal("piped", result.Response!.Value);
-        Assert.Contains(result.Metrics, m => m.Name.Contains("CommandOnlyStage"));
+        Assert.True(Ran(result, "CommandOnlyStage"));
+    }
+
+    [Fact]
+    public async Task A_Response_Constrained_Default_Stage_Should_Run_Only_For_Responses_That_Satisfy_It()
+    {
+        var conduit = BuildWithHandlers(typeof(AuditedResponseOnlyStage<,>));
+
+        Assert.False(Ran(await conduit.PushWithDebugAsync(new TestRequest()), "AuditedResponseOnlyStage"));
+        Assert.True(Ran(await conduit.PushWithDebugAsync(new AuditedRequest()), "AuditedResponseOnlyStage"));
+    }
+
+    [Fact]
+    public async Task A_Handler_Constrained_Default_Stage_Should_Be_Checked_Against_The_Handler_Interface_Not_The_Concrete_Handler()
+    {
+        // RegisterHandler pipes close THandler over IRequestHandler<TRequest,TResponse> (DefaultPipe's
+        // DefaultPipeConfiguration), so a constraint naming the concrete handler's own marker never matches,
+        // while one the interface satisfies always does.
+        var markerConstrained = BuildWithHandlers(typeof(CommandHandlerOnlyStage<,,>));
+        var interfaceConstrained = BuildWithHandlers(typeof(HandlerInterfaceConstrainedStage<,,>));
+
+        Assert.False(Ran(await markerConstrained.PushWithDebugAsync(new CommandRequest()), "CommandHandlerOnlyStage"));
+        Assert.True(Ran(await interfaceConstrained.PushWithDebugAsync(new CommandRequest()), "HandlerInterfaceConstrainedStage"));
+    }
+
+    [Fact]
+    public async Task RegisterPipe_Should_Fail_Loudly_For_A_Three_Parameter_Default_Stage_Because_A_Pipe_Has_No_Handler_Type()
+    {
+        var conduit = BuildWithPipes(typeof(HandlerAwareStage<,,>));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => conduit.PushAsync(new TestRequest()));
+        Assert.Contains("HandlerAwareStage", ex.Message);
+    }
+
+    [Fact]
+    public async Task RegisterHandler_Should_Fail_Loudly_For_A_Default_Stage_That_Does_Not_Take_Two_Or_Three_Type_Parameters()
+    {
+        var conduit = BuildWithHandlers(typeof(OneParameterStage<>));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => conduit.PushAsync(new TestRequest()));
+        Assert.Contains("OneParameterStage", ex.Message);
     }
 }

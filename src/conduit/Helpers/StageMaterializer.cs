@@ -17,25 +17,52 @@ public static class StageMaterializer
         => !excludeValidation || !typeof(IValidationPipeStage).IsAssignableFrom(stageType);
 
     /// <summary>
+    /// The default stages that apply to one pipe, closed over its types, in order. Skips a stage that implements
+    /// <see cref="IValidationPipeStage"/> when <paramref name="excludeValidation"/> is true, and an open generic
+    /// stage whose generic constraints the pipe's types don't satisfy (e.g. <c>where TRequest : ICommand</c>), so
+    /// a constrained default stage applies only to the pipes it fits instead of failing every other pipe's build.
+    /// See ADR-0021.
+    /// </summary>
+    /// <param name="handler">The pipe's handler type, or <c>null</c> for a pipe registered with <c>RegisterPipe</c>.</param>
+    /// <exception cref="InvalidOperationException">
+    /// A stage doesn't take (TRequest, TResponse) or (TRequest, TResponse, THandler), or takes THandler on a pipe
+    /// with no handler type.
+    /// </exception>
+    public static IEnumerable<Type> MaterializeAll(
+        IEnumerable<Type> stageTypes, bool excludeValidation, Type request, Type response, Type? handler = null)
+        => stageTypes
+            .Where(t => IsIncluded(t, excludeValidation))
+            .Select(t => TryMaterialize(t, request, response, handler))
+            .OfType<Type>();
+
+    /// <summary>
     /// Closes an open generic stage type over the given request/response (and, for a 3-parameter stage,
     /// handler) types. Returns the type unchanged if it isn't an open generic type definition, and
-    /// <c>null</c> if the types don't satisfy the stage's generic constraints (e.g.
-    /// <c>where TRequest : ICommand</c>), so a constrained default stage is skipped for pipes it doesn't
-    /// apply to instead of failing the pipe build.
+    /// <c>null</c> if the types don't satisfy the stage's generic constraints.
     /// </summary>
-    public static Type? Materialize(Type stageType, Type request, Type response, Type? handler = null)
+    /// <exception cref="InvalidOperationException">See <see cref="MaterializeAll"/>.</exception>
+    public static Type? TryMaterialize(Type stageType, Type request, Type response, Type? handler = null)
     {
         if (!stageType.IsGenericTypeDefinition) return stageType;
-        var parameterCount = stageType.GetGenericArguments().Length;
+        Type[] closeOver = stageType.GetGenericArguments().Length switch
+        {
+            2 => [request, response],
+            3 when handler is not null => [request, response, handler],
+            3 => throw new InvalidOperationException(
+                $"Default stage {stageType.Name} takes a handler type parameter, but a pipe registered with " +
+                "RegisterPipe has no handler type to close it over. Give the stage two type parameters " +
+                "(TRequest, TResponse) to apply it to every pipe."),
+            var count => throw new InvalidOperationException(
+                $"Default stage {stageType.Name} has {count} type parameters. An open generic default stage " +
+                "must take (TRequest, TResponse) or (TRequest, TResponse, THandler)."),
+        };
         try
         {
-            return parameterCount < 3
-                ? stageType.MakeGenericType(request, response)
-                : stageType.MakeGenericType(request, response, handler!);
+            return stageType.MakeGenericType(closeOver);
         }
         catch (ArgumentException)
         {
-            // MakeGenericType's documented signal for a constraint violation.
+            // Arity and nulls are ruled out above, so this is MakeGenericType's signal for a constraint violation.
             return null;
         }
     }

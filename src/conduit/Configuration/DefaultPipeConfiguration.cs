@@ -35,22 +35,18 @@ public sealed class DefaultPipeConfiguration<TRequest, TResponse, THandler>(Defa
 {
     /// <summary>
     /// Gets the complete list of stages for this pipe configuration, including pre-execution, handler, and post-execution stages.
-    /// Skips any default stage that implements <see cref="IValidationPipeStage"/> when this registration excludes validation,
-    /// and any open generic default stage whose constraints <typeparamref name="TRequest"/>/<typeparamref name="TResponse"/> don't satisfy.
+    /// Default stages are filtered and closed by <see cref="StageMaterializer.MaterializeAll"/>.
     /// </summary>
     /// <returns>An array of stage types in execution order.</returns>
     public Type[] GetStages()
     {
         var all = new List<Type>();
-        all.AddRange(configuration.PreExecutionStages.Where(IsIncluded).Select(MaterializeTypes).OfType<Type>());
+        all.AddRange(Materialize(configuration.PreExecutionStages));
         all.Add(typeof(THandler));
-        all.AddRange(configuration.PostExecutionStages.Where(IsIncluded).Select(MaterializeTypes).OfType<Type>());
+        all.AddRange(Materialize(configuration.PostExecutionStages));
         return all.ToArray();
     }
 
-    private bool IsIncluded(Type stageType)
-        => StageMaterializer.IsIncluded(stageType, excludeValidation);
-
-    private Type? MaterializeTypes(Type incoming)
-        => StageMaterializer.Materialize(incoming, typeof(TRequest), typeof(TResponse), typeof(THandler));
+    private IEnumerable<Type> Materialize(IEnumerable<Type> stageTypes)
+        => StageMaterializer.MaterializeAll(stageTypes, excludeValidation, typeof(TRequest), typeof(TResponse), typeof(THandler));
 }
