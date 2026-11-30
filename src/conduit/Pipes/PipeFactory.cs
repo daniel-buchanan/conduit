@@ -32,23 +32,17 @@ public class PipeFactory(
 
     /// <summary>
     /// Builds the final stage-type array for a pipe, sandwiching the pipe's explicitly configured stages
-    /// between the globally registered default pre- and post-execution stages, skipping any default stage
-    /// that implements <see cref="IValidationPipeStage"/> when the pipe is excluded from validation.
+    /// between the globally registered default pre- and post-execution stages, filtered and closed by
+    /// <see cref="StageMaterializer.MaterializeAll"/>.
     /// </summary>
     private Type[] BuildStages(PipeDescriptor config, Type requestType, Type responseType)
     {
         var defaults = serviceProvider.GetRequiredService<DefaultPipeConfiguration>();
 
-        var preStages = MaterializeDefaultStages(defaults.PreExecutionStages, config.ExcludeValidation, requestType, responseType);
+        var preStages = StageMaterializer.MaterializeAll(defaults.PreExecutionStages, config.ExcludeValidation, requestType, responseType);
         var explicitStages = config.Stages.Select(s => s.InterfaceType);
-        var postStages = MaterializeDefaultStages(defaults.PostExecutionStages, config.ExcludeValidation, requestType, responseType);
+        var postStages = StageMaterializer.MaterializeAll(defaults.PostExecutionStages, config.ExcludeValidation, requestType, responseType);
 
         return preStages.Concat(explicitStages).Concat(postStages).ToArray();
     }
-
-    private static IEnumerable<Type> MaterializeDefaultStages(
-        IEnumerable<Type> stageTypes, bool excludeValidation, Type requestType, Type responseType)
-        => stageTypes
-            .Where(t => StageMaterializer.IsIncluded(t, excludeValidation))
-            .Select(t => StageMaterializer.Materialize(t, requestType, responseType));
 }

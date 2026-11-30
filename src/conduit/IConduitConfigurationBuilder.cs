@@ -23,13 +23,15 @@ public interface IConduitConfigurationBuilder
     bool HasDescriptor<TService>();
 
     /// <summary>
-    /// Adds a pre-execution stage to be applied to all pipes by default.
+    /// Adds a pre-execution stage to be applied to all pipes by default. An open generic stage applies only to
+    /// the pipes whose types satisfy its generic constraints (ADR-0021).
     /// </summary>
     /// <param name="stage">The type of the pre-execution stage.</param>
     void AddDefaultPreExecutionStage(Type stage);
 
     /// <summary>
-    /// Adds a post-execution stage to be applied to all pipes by default.
+    /// Adds a post-execution stage to be applied to all pipes by default. An open generic stage applies only to
+    /// the pipes whose types satisfy its generic constraints (ADR-0021).
     /// </summary>
     /// <param name="stage">The type of the post-execution stage.</param>
     void AddDefaultPostExecutionStage(Type stage);

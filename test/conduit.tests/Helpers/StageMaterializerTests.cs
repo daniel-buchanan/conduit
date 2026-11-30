@@ -33,28 +33,28 @@ public class StageMaterializerTests
     public class ThreeParamStage<TRequest, TResponse, THandler>;
 
     [Fact]
-    public void Materialize_Should_Close_A_Two_Parameter_Open_Generic_Over_Request_And_Response()
+    public void TryMaterialize_Should_Close_A_Two_Parameter_Open_Generic_Over_Request_And_Response()
     {
-        var closed = StageMaterializer.Materialize(typeof(TwoParamStage<,>), typeof(TestRequest), typeof(TestResponse));
+        var closed = StageMaterializer.TryMaterialize(typeof(TwoParamStage<,>), typeof(TestRequest), typeof(TestResponse));
 
         Assert.Equal(typeof(TwoParamStage<TestRequest, TestResponse>), closed);
     }
 
     [Fact]
-    public void Materialize_Should_Close_A_Three_Parameter_Open_Generic_Over_Request_Response_And_Handler()
+    public void TryMaterialize_Should_Close_A_Three_Parameter_Open_Generic_Over_Request_Response_And_Handler()
     {
-        var closed = StageMaterializer.Materialize(
+        var closed = StageMaterializer.TryMaterialize(
             typeof(ThreeParamStage<,,>), typeof(TestRequest), typeof(TestResponse), typeof(TestRequestHandler));
 
         Assert.Equal(typeof(ThreeParamStage<TestRequest, TestResponse, TestRequestHandler>), closed);
     }
 
     [Fact]
-    public void Materialize_Should_Return_A_Closed_Type_Unchanged()
+    public void TryMaterialize_Should_Return_A_Closed_Type_Unchanged()
     {
         var alreadyClosed = typeof(TwoParamStage<TestRequest, TestResponse>);
 
-        var result = StageMaterializer.Materialize(alreadyClosed, typeof(TestRequest), typeof(TestResponse));
+        var result = StageMaterializer.TryMaterialize(alreadyClosed, typeof(TestRequest), typeof(TestResponse));
 
         Assert.Same(alreadyClosed, result);
     }
