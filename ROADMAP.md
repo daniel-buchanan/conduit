@@ -6,14 +6,6 @@ Policy: an item stays listed here until implemented. Once built, remove its entr
 
 ## Priority order
 
-### 1. Void-response requests + `IBaseRequest`/covariance
-
-MediatR has a fire-and-forget request shape (`IRequest`/`IRequestHandler<TRequest>`, no response type), unified with typed requests under a common non-generic `IBaseRequest`, with `IRequest<out TResponse>` covariance. Conduit's `IRequest<TResult> where TResult : class` (`src/conduit/IRequest.cs:7`) requires every request to produce a `class` response, has no common non-generic base, and no variance.
-
-**Gap**: no way to model a request with no meaningful return value without a fake response type. Adding a common base is also the prerequisite for a void-response type to share dispatch machinery with typed requests.
-
-**Status**: bundled as one roadmap item — the two changes are linked (the common base is needed to support a void-response type cleanly).
-
 ### 2. Streaming requests
 
 MediatR's `IStreamRequest<TResponse>`/`IStreamRequestHandler` returning `IAsyncEnumerable<TResponse>`. Zero references anywhere in Conduit's `src/`.
@@ -38,7 +30,7 @@ MediatR's one-event-to-many-handlers dispatch, pluggable publish strategy (seque
 
 MediatR's `TResponse` is unconstrained. Conduit's `IRequest<TResult> where TResult : class` (`src/conduit/IRequest.cs`) rejects `int`, `bool`, `Guid` and similar, so those need a wrapper class. The `class` constraint repeats through `IConduit`, `IPipe`, `IRequestHandler` and the stage types, so removing it is a breaking change across the public surface.
 
-**Status**: added 2026-11-26. Medium weight. Consider doing it together with item 1, which also reshapes `IRequest`.
+**Status**: added 2026-11-26. Medium weight. If it lands, `Unit` (the void-request response, ADR-0024) can become a struct.
 
 ### 9. Default stages with nested or extra type parameters
 

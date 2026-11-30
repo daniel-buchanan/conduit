@@ -22,6 +22,10 @@ _Avoid_: Middleware, filter.
 **Handler**:
 The stage that contains the request's actual business logic (`IRequestHandler<TRequest,TResponse>`/`RequestHandler<TRequest,TResponse>`). A Handler *is* a Stage — it implements `IPipeStage` directly rather than being wrapped by a separate adapter stage.
 
+**Void request / Unit**:
+A request with no meaningful response (`IRequest`). It is a request of `Unit`, the framework's placeholder response, so it runs through the same `Pipe` machinery as a typed request. Its `Handler` derives from `RequestHandler<TRequest>` and returns a plain `Task`. Every request, typed or void, implements `IBaseRequest` (ADR-0024).
+_Avoid_: Command (not a distinct type here), fire-and-forget (the push is still awaited).
+
 **Descriptor**:
 The config-time recipe for something the `Conduit` will construct or register (`PipeDescriptor`, `StageDescriptor`) — as opposed to a `Result` (`StageResult`, `DebugResult`), which is what a `Stage` or `Pipe` produces at runtime.
 
