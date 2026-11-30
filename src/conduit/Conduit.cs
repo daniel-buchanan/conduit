@@ -1,4 +1,3 @@
-using System.Linq;
 using System.Reflection;
 using conduit.common;
 using conduit.Exceptions;
@@ -33,18 +32,21 @@ public class Conduit(IServiceProvider provider) : IConduit
             cancellationToken))!;
 
     /// <inheritdoc/>
-    public Task<object?> PushAsync(object request, CancellationToken cancellationToken = default)
-        => PushRuntimeTyped<object?>(nameof(PushBoxedAsync), request, cancellationToken);
+    public Task<object?> PushObjectAsync(object request, CancellationToken cancellationToken = default)
+        => PushRuntimeTyped<object?>(nameof(PushAsObjectAsync), request, cancellationToken);
 
     /// <inheritdoc/>
-    public Task<DebugResult<object?>> PushWithDebugAsync(object request, CancellationToken cancellationToken = default)
-        => PushRuntimeTyped<DebugResult<object?>>(nameof(PushWithDebugBoxedAsync), request, cancellationToken);
+    public Task<DebugResult<object?>> PushObjectWithDebugAsync(
+        object request,
+        CancellationToken cancellationToken = default)
+        => PushRuntimeTyped<DebugResult<object?>>(nameof(PushWithDebugAsObjectAsync), request, cancellationToken);
 
     /// <summary>
-    /// Closes <paramref name="boxedMethod"/> over the request's response type and calls it, so a runtime-typed push
-    /// goes through the same typed path as a compile-time one.
+    /// Closes <paramref name="typedMethod"/> over the request's response type and calls it, so a runtime-typed push
+    /// goes through the same typed path as a compile-time one. Async, so an invalid request faults the returned
+    /// task, as it does for <see cref="PushAsync{TResponse}"/>.
     /// </summary>
-    private Task<T> PushRuntimeTyped<T>(string boxedMethod, object request, CancellationToken cancellationToken)
+    private async Task<T> PushRuntimeTyped<T>(string typedMethod, object request, CancellationToken cancellationToken)
     {
         if (request is null) throw new ArgumentNullException(nameof(request));
 
@@ -59,16 +61,20 @@ public class Conduit(IServiceProvider provider) : IConduit
                 $"a compile-time response type, but implements {responseTypes.Length}.", nameof(request));
 
         var method = typeof(Conduit)
-            .GetMethod(boxedMethod, BindingFlags.NonPublic | BindingFlags.Instance)!
+            .GetMethod(typedMethod, BindingFlags.NonPublic | BindingFlags.Instance)!
             .MakeGenericMethod(responseTypes[0]);
-        return (Task<T>)method.Invoke(this, [request, cancellationToken])!;
+        return await (Task<T>)method.Invoke(this, [request, cancellationToken])!;
     }
 
-    private async Task<object?> PushBoxedAsync<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken)
+    private async Task<object?> PushAsObjectAsync<TResponse>(
+        IRequest<TResponse> request,
+        CancellationToken cancellationToken)
         where TResponse : class
         => await PushAsync(request, cancellationToken);
 
-    private async Task<DebugResult<object?>> PushWithDebugBoxedAsync<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken)
+    private async Task<DebugResult<object?>> PushWithDebugAsObjectAsync<TResponse>(
+        IRequest<TResponse> request,
+        CancellationToken cancellationToken)
         where TResponse : class
     {
         var result = await PushWithDebugAsync(request, cancellationToken);

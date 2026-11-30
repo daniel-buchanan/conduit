@@ -8,7 +8,7 @@ A MediatR-style request/response mediator for .NET: consumers define `IRequest<T
 The single facade a consumer depends on to send a request and await its response. Resolves the right `Pipe` for the request/response type pair at runtime.
 
 **Push**:
-The verb for sending a request through the Conduit and awaiting its response (`PushAsync`). Deliberately not called `Send` (MediatR's term) — Conduit leans into its own plumbing metaphor (Conduit → Pipe → Stage), where you push a request down a pipe.
+The verb for sending a request through the Conduit and awaiting its response (`PushAsync`). Deliberately not called `Send` (MediatR's term) — Conduit leans into its own plumbing metaphor (Conduit → Pipe → Stage), where you push a request down a pipe. `PushObjectAsync` pushes a request held as `object`, its response type found at runtime; it has its own name rather than being a `PushAsync` overload, so a typed request never falls into it (ADR-0023).
 _Avoid_: Send, Dispatch.
 
 **Pipe**:
