@@ -49,6 +49,13 @@ var response = await conduit.PushAsync(new GetGreeting { Name = "World" });
 
 `PushAsync` throws `PipeNotFoundException` if no pipe is registered for the request/response pair. `PushWithDebugAsync` returns the same response wrapped with per-stage timing.
 
+When the request type is only known at runtime (deserialized from a queue, routed by a generic endpoint), push it as `object`. Conduit takes the response type from the `IRequest<TResponse>` the request implements:
+
+```csharp
+object request = JsonSerializer.Deserialize(body, requestType)!;
+object? response = await conduit.PushAsync(request);
+```
+
 `IConduit` is transient and resolves pipes and handlers from the scope it was resolved in. Inject it into controllers or other scoped services; from a singleton (e.g. a `BackgroundService`), create a scope and resolve `IConduit` from it ([ADR-0017](docs/adr/0017-conduit-resolves-pipes-from-the-callers-scope.md)).
 
 ## Validation

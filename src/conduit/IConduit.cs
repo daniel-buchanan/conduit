@@ -29,4 +29,28 @@ public interface IConduit
     /// <exception cref="PipeNotFoundException">Thrown when a suitable pipe for the request type cannot be found.</exception>
     Task<DebugResult<TResponse?>> PushWithDebugAsync<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
         where TResponse : class;
+
+    /// <summary>
+    /// Pushes a request whose type is only known at runtime, such as one deserialized from a queue, and awaits
+    /// its response. The response type comes from the <see cref="IRequest{TResponse}"/> the request implements.
+    /// </summary>
+    /// <param name="request">The request to push. Must implement exactly one <see cref="IRequest{TResponse}"/>.</param>
+    /// <param name="cancellationToken">A cancellation token to observe while waiting for the task to complete.</param>
+    /// <returns>A task that represents the asynchronous operation, returning the response.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="request"/> doesn't implement exactly one <see cref="IRequest{TResponse}"/>.</exception>
+    /// <exception cref="PipeNotFoundException">Thrown when a suitable pipe for the request type cannot be found.</exception>
+    Task<object?> PushAsync(object request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Pushes a request whose type is only known at runtime and awaits its response, while timing and recording
+    /// information about each stage. See <see cref="PushAsync(object, CancellationToken)"/>.
+    /// </summary>
+    /// <param name="request">The request to push. Must implement exactly one <see cref="IRequest{TResponse}"/>.</param>
+    /// <param name="cancellationToken">A cancellation token to observe while waiting for the task to complete.</param>
+    /// <returns>A task that represents the asynchronous operation, returning the response wrapped in debugging information.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="request"/> doesn't implement exactly one <see cref="IRequest{TResponse}"/>.</exception>
+    /// <exception cref="PipeNotFoundException">Thrown when a suitable pipe for the request type cannot be found.</exception>
+    Task<DebugResult<object?>> PushWithDebugAsync(object request, CancellationToken cancellationToken = default);
 }
