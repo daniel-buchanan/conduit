@@ -119,4 +119,28 @@ public class VoidRequestTests
 
         result.Should().BeSameAs(Unit.Value);
     }
+
+    public class LegacyThing : IRequest<Unit>
+    {
+        public string Name { get; set; } = string.Empty;
+    }
+
+    public class LegacyThingHandler(ILog logger, DoneThings done) : RequestHandler<LegacyThing>(logger)
+    {
+        public override Task HandleAsync(LegacyThing request, CancellationToken cancellationToken = default)
+        {
+            done.Names.Add(request.Name);
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task A_Plain_Task_Handler_Accepts_A_Request_Declared_As_IRequest_Of_Unit()
+    {
+        var (conduit, done) = Build(c => c.RegisterHandlersFromAssemblyContaining<VoidRequestTests>());
+
+        await conduit.PushAsync(new LegacyThing { Name = "e" });
+
+        done.Names.Should().Equal("e");
+    }
 }

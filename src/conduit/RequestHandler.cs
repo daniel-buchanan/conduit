@@ -43,13 +43,14 @@ public abstract class RequestHandler<TRequest, TResponse>(ILog logger) : PipeSta
 }
 
 /// <summary>
-/// Provides an abstract base class for handlers of a void <see cref="IRequest"/>. Implement
+/// Provides an abstract base class for handlers of a void <see cref="IRequest"/>, or of any request declared as
+/// <see cref="IRequest{TResult}"/> of <see cref="Unit"/>. Implement
 /// <see cref="HandleAsync"/> returning a plain <see cref="Task"/>; the pipe sees a <see cref="Unit"/> response.
 /// </summary>
 /// <typeparam name="TRequest">The type of the request handled by this handler.</typeparam>
 /// <param name="logger">The logger instance to be used by the handler.</param>
 public abstract class RequestHandler<TRequest>(ILog logger) : PipeStage<TRequest, Unit>(logger), IRequestHandler<TRequest, Unit>
-    where TRequest : class, IRequest
+    where TRequest : class, IRequest<Unit>
 {
     /// <inheritdoc/>
     protected override async Task<StageResult<TRequest, Unit>> ExecuteInternalAsync(Guid instanceId, TRequest request, CancellationToken cancellationToken)
