@@ -32,6 +32,8 @@ Checked 2026-11-26 against MediatR `main` (latest release v15.0.0, 2026-11-12). 
 
 **Why medium**: a straight port changes behavior silently. Exceptions a handler recovers from will now also fire actions, such as alerting or error logging.
 
+**Update**: fixed. Conduit now runs actions only for unhandled exceptions by default, with `RunExceptionActionsForAllExceptions()` as the opt-in (ADR-0022).
+
 ### 4. Polymorphic (contravariant) dispatch (minor now, medium once notifications exist)
 
 **MediatR**: the handler interfaces are contravariant: `IRequestHandler<in TRequest,…>`, `INotificationHandler<in TNotification>`, `IRequestExceptionHandler<in TRequest, TResponse, in TException>`, `IRequestExceptionAction<in TRequest, in TException>`, `IRequestPreProcessor<in TRequest>`. For example, an `INotificationHandler<INotification>` receives every notification (https://raw.githubusercontent.com/LuckyPennySoftware/MediatR/main/docs/source/Polymorphic-dispatch.md). Container support varies. On MS DI, covariant notification handlers work, but covariant exception handlers/actions **do not** (https://raw.githubusercontent.com/LuckyPennySoftware/MediatR/main/docs/source/Container-Feature-Support.md).

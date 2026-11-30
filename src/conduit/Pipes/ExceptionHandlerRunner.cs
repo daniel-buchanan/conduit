@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
+using conduit.Configuration;
 using conduit.Exceptions.Handling;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -28,42 +29,65 @@ internal static class ExceptionHandlerRunner
             ? (typeof(IRequestExceptionAction<,>), typeof(IRequestExceptionHandler<,,>))
             : (typeof(IStageExceptionAction<,>), typeof(IStageExceptionHandler<,,>));
 
-        var actions = new List<(int Order, object Instance, MethodInfo Method)>();
-        var handlers = new List<(int Order, object Instance, MethodInfo Method)>();
-
-        foreach (var ancestor in ExceptionHierarchy(exception.GetType()))
+        if (provider.GetRequiredService<DefaultPipeConfiguration>().RunExceptionActionsForAllExceptions)
         {
-            var closedActionType = actionInterface.MakeGenericType(typeof(TRequest), ancestor);
-            var actionMethod = closedActionType.GetMethod("ExecuteAsync")!;
-            foreach (var instance in provider.GetServices(closedActionType))
+            await RunActions(exception);
+            return await RunHandlers();
+        }
+
+        // MediatR's default (ApplyForUnhandledExceptions): actions observe only what the handlers didn't handle,
+        // which includes an exception a handler throws in place of the original (ADR-0022).
+        (bool Handled, TResponse? Response) result;
+        try
+        {
+            result = await RunHandlers();
+        }
+        catch (Exception handlerException)
+        {
+            await RunActions(handlerException);
+            throw;
+        }
+
+        if (!result.Handled) await RunActions(exception);
+        return result;
+
+        async Task RunActions(Exception observed)
+        {
+            foreach (var (instance, method) in Resolve(provider, observed, actionInterface, "ExecuteAsync",
+                         ancestor => [typeof(TRequest), ancestor]))
             {
-                if (instance is null) continue;
-                actions.Add((((IOrderedExceptionParticipant)instance).Order, instance, actionMethod));
+                await InvokeAsTask(method, instance, [request, observed, cancellationToken]);
             }
+        }
 
-            var closedHandlerType = handlerInterface.MakeGenericType(typeof(TRequest), typeof(TResponse), ancestor);
-            var handlerMethod = closedHandlerType.GetMethod("HandleAsync")!;
-            foreach (var instance in provider.GetServices(closedHandlerType))
+        async Task<(bool Handled, TResponse? Response)> RunHandlers()
+        {
+            var state = new ExceptionHandlerState<TResponse>();
+            foreach (var (instance, method) in Resolve(provider, exception, handlerInterface, "HandleAsync",
+                         ancestor => [typeof(TRequest), typeof(TResponse), ancestor]))
             {
-                if (instance is null) continue;
-                handlers.Add((((IOrderedExceptionParticipant)instance).Order, instance, handlerMethod));
+                await InvokeAsTask(method, instance, [request, exception, state, cancellationToken]);
+                if (state.Handled) break;
             }
+            return (state.Handled, state.Response);
         }
-
-        foreach (var (_, instance, method) in actions.OrderBy(a => a.Order))
-        {
-            await InvokeAsTask(method, instance, [request, exception, cancellationToken]);
-        }
-
-        var state = new ExceptionHandlerState<TResponse>();
-        foreach (var (_, instance, method) in handlers.OrderBy(h => h.Order))
-        {
-            await InvokeAsTask(method, instance, [request, exception, state, cancellationToken]);
-            if (state.Handled) break;
-        }
-
-        return (state.Handled, state.Response);
     }
+
+    /// <summary>
+    /// The registered participants for every type in <paramref name="exception"/>'s hierarchy, in ascending
+    /// <see cref="IOrderedExceptionParticipant.Order"/> (stable, so ties keep most-derived-first, registration order).
+    /// </summary>
+    private static IEnumerable<(object Instance, MethodInfo Method)> Resolve(
+        IServiceProvider provider, Exception exception, Type openInterface, string methodName, Func<Type, Type[]> closeOver)
+        => ExceptionHierarchy(exception.GetType())
+            .SelectMany(ancestor =>
+            {
+                var closed = openInterface.MakeGenericType(closeOver(ancestor));
+                var method = closed.GetMethod(methodName)!;
+                return provider.GetServices(closed).OfType<object>().Select(instance => (Instance: instance, Method: method));
+            })
+            .OrderBy(p => ((IOrderedExceptionParticipant)p.Instance).Order)
+            .ToList();
 
     private static Task InvokeAsTask(MethodInfo method, object instance, object[] args)
     {

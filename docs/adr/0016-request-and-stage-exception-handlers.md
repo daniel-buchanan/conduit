@@ -26,7 +26,7 @@ block, discriminated by the pre-existing `IRequestHandler` marker interface (`st
 IRequestHandler`) — no new marker was needed. This keeps the change entirely inside `Pipe`: no
 change to `IPipeStage`, or to a stage's own ability (still none) to decide whether the next stage
 runs. An "action" flavor observes/reacts, always runs in full, and cannot suppress the eventual
-throw; a "handler" flavor can call `RequestExceptionHandlerState<TResponse>.SetHandled(response)`
+throw (amended by ADR-0022: by default actions now run only for exceptions no handler handled); a "handler" flavor can call `RequestExceptionHandlerState<TResponse>.SetHandled(response)`
 to supply a response — and doing so **short-circuits the whole pipe**, uniformly regardless of
 which stage threw: `BuildablePipe`'s loop stops immediately rather than continuing to whatever
 stage comes next. This is a deliberate reversal of the "later stages may override the response"

@@ -70,6 +70,13 @@ public interface IConduitConfigurationBuilder
     IConduitConfigurationBuilder RegisterExceptionHandlersFromAssemblyContaining<TLocator>();
 
     /// <summary>
+    /// Runs exception actions for every caught exception, before any exception handler, instead of the default:
+    /// after the exception handlers, and only when none of them handled the exception (ADR-0022).
+    /// </summary>
+    /// <returns>The current configuration builder instance.</returns>
+    IConduitConfigurationBuilder RunExceptionActionsForAllExceptions();
+
+    /// <summary>
     /// Registers a custom pipe for a specific request and response type.
     /// </summary>
     /// <typeparam name="TRequest">The type of the request.</typeparam>

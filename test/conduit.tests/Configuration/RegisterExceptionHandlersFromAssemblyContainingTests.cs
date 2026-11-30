@@ -58,6 +58,7 @@ public class RegisterExceptionHandlersFromAssemblyContainingTests
         {
             c.RegisterHandler<ScannedRequest, ScannedResponse, ThrowingHandler>();
             c.RegisterExceptionHandlersFromAssemblyContaining<RegisterExceptionHandlersFromAssemblyContainingTests>();
+            c.RunExceptionActionsForAllExceptions(); // so the action runs alongside the handler that recovers
         }, new Mock<ILog>().Object);
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
         using var scope = provider.CreateScope();

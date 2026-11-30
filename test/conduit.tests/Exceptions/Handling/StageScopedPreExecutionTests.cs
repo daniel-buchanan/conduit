@@ -87,7 +87,7 @@ public class StageScopedPreExecutionTests
         Assert.Equal("not-authorized", result.Response!.Value);
         Assert.True(result.ShortCircuited);
         Assert.Equal(0, BusinessHandler.InvocationCount);
-        Assert.Equal(1, AuditAction.InvocationCount);
+        Assert.Equal(0, AuditAction.InvocationCount); // handled, so actions don't run (ADR-0022)
         var metric = Assert.Single(result.Metrics); // ThrowingPreStage only, BusinessHandler excluded
         Assert.NotNull(metric);
     }
