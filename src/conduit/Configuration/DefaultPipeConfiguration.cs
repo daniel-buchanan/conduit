@@ -17,6 +17,12 @@ public class DefaultPipeConfiguration
     /// Gets the list of post-execution stages that are applied to all pipes by default.
     /// </summary>
     public List<Type> PostExecutionStages { get; } = new();
+
+    /// <summary>
+    /// Whether exception actions run for every caught exception, before the exception handlers. When false (the
+    /// default), they run after the handlers, and only if none handled the exception (ADR-0022).
+    /// </summary>
+    public bool RunExceptionActionsForAllExceptions { get; set; }
 }
 
 

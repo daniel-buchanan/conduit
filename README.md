@@ -83,7 +83,7 @@ A failing validator throws `ValidationFailedException` (aggregating every failed
 
 ## Exception handling
 
-Intercept an exception for one request type instead of letting it surface as `StageFailedException`. `IRequestExceptionHandler`/`IRequestExceptionAction` see exceptions from the handler; `IStageExceptionHandler`/`IStageExceptionAction` see exceptions from every other stage. An action only observes. A handler can supply a response, which ends the pipe:
+Intercept an exception for one request type instead of letting it surface as `StageFailedException`. `IRequestExceptionHandler`/`IRequestExceptionAction` see exceptions from the handler; `IStageExceptionHandler`/`IStageExceptionAction` see exceptions from every other stage. A handler can supply a response, which ends the pipe. An action only observes, and by default runs only when no handler handled the exception:
 
 ```csharp
 public class GreetingFallback : IRequestExceptionHandler<GetGreeting, GreetingResponse, TimeoutException>
@@ -107,7 +107,7 @@ services.AddConduit(config =>
 });
 ```
 
-Matching walks the exception's type hierarchy, so a handler for `Exception` catches everything. Conduit's own exceptions (`ValidationFailedException`, `StageFailedException`, `ValidatorNotFoundException`) and caller cancellation bypass exception handlers. See [ADR-0016](docs/adr/0016-request-and-stage-exception-handlers.md).
+Matching walks the exception's type hierarchy, so a handler for `Exception` catches everything. Conduit's own exceptions (`ValidationFailedException`, `StageFailedException`, `ValidatorNotFoundException`) and caller cancellation bypass exception handlers. To run actions for every exception, before the handlers, call `config.RunExceptionActionsForAllExceptions()`. See [ADR-0016](docs/adr/0016-request-and-stage-exception-handlers.md) and [ADR-0022](docs/adr/0022-exception-actions-run-only-for-unhandled-exceptions.md).
 
 ## Concepts and vocabulary
 

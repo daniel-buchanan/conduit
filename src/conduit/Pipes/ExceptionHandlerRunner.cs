@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
+using conduit.Configuration;
 using conduit.Exceptions.Handling;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -50,19 +51,36 @@ internal static class ExceptionHandlerRunner
             }
         }
 
-        foreach (var (_, instance, method) in actions.OrderBy(a => a.Order))
-        {
-            await InvokeAsTask(method, instance, [request, exception, cancellationToken]);
-        }
+        var forAllExceptions = provider.GetService<DefaultPipeConfiguration>()?.RunExceptionActionsForAllExceptions ?? false;
+        if (forAllExceptions) await RunActions();
 
         var state = new ExceptionHandlerState<TResponse>();
-        foreach (var (_, instance, method) in handlers.OrderBy(h => h.Order))
+        try
         {
-            await InvokeAsTask(method, instance, [request, exception, state, cancellationToken]);
-            if (state.Handled) break;
+            foreach (var (_, instance, method) in handlers.OrderBy(h => h.Order))
+            {
+                await InvokeAsTask(method, instance, [request, exception, state, cancellationToken]);
+                if (state.Handled) break;
+            }
+        }
+        catch when (!forAllExceptions)
+        {
+            // A handler that throws didn't handle the exception, so the actions still observe it.
+            await RunActions();
+            throw;
         }
 
+        if (!forAllExceptions && !state.Handled) await RunActions();
+
         return (state.Handled, state.Response);
+
+        async Task RunActions()
+        {
+            foreach (var (_, instance, method) in actions.OrderBy(a => a.Order))
+            {
+                await InvokeAsTask(method, instance, [request, exception, cancellationToken]);
+            }
+        }
     }
 
     private static Task InvokeAsTask(MethodInfo method, object instance, object[] args)

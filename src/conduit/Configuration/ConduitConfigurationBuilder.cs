@@ -70,6 +70,13 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
     private void AddDescriptors(params ServiceDescriptor[] descriptors)
         => _descriptors.AddRange(descriptors);
 
+    /// <inheritdoc/>
+    public IConduitConfigurationBuilder RunExceptionActionsForAllExceptions()
+    {
+        _defaultPipeConfiguration.RunExceptionActionsForAllExceptions = true;
+        return this;
+    }
+
     /// <summary>
     /// Adds a pre-execution stage to be applied to all pipes by default.
     /// </summary>

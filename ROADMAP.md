@@ -46,13 +46,6 @@ MediatR's `TResponse` is unconstrained. Conduit's `IRequest<TResult> where TResu
 
 **Status**: added 2026-11-26. Medium weight. Consider doing it together with item 1, which also reshapes `IRequest`.
 
-### 8. Exception action ordering default
-
-MediatR's default runs exception actions only when no exception handler handled the exception (`ApplyForUnhandledExceptions`); running them for every exception is opt-in. Conduit's `ExceptionHandlerRunner` always runs actions first, with no switch (`src/conduit/Pipes/ExceptionHandlerRunner.cs`), so code ported from MediatR fires actions (alerts, error logs) for exceptions a handler recovered from.
-
-**Status**: added 2026-11-26. Medium weight. A design decision, not a bug: choose the default (and whether to offer a switch) and record it in an ADR amending ADR-0016.
-
-
 ### 9. Default stages with nested or extra type parameters
 
 MediatR 14.3+ closes an open behavior whose type parameters don't map one-to-one onto `(TRequest, TResponse)`, such as `CachingBehavior<TRequest, TResponse, TKey> where TRequest : ICacheable<TKey>`, by inferring the extra parameters from its constraints (`OpenBehaviorClosingStrategy`). Conduit's `StageMaterializer` maps type parameters by position: two means `(TRequest, TResponse)`, three means `(TRequest, TResponse, THandler)`, and anything else throws (ADR-0021).
