@@ -77,11 +77,11 @@ Source: `https://raw.githubusercontent.com/LuckyPennySoftware/MediatR/main/src/M
 - Conduit's own exceptions (`IPassthroughException`) and caller cancellation bypass them (ADR-0018).
 
 **Differences from MediatR** (detail and sources in [mediatr-feature-gap-docs-check.md](mediatr-feature-gap-docs-check.md), items 2, 3 and 6):
-- MediatR runs actions only for exceptions no handler handled (`ApplyForUnhandledExceptions`, its default). Conduit always runs actions first, which is MediatR's opt-in `ApplyForAllExceptions`; there is no switch.
+- MediatR runs actions only for exceptions no handler handled (`ApplyForUnhandledExceptions`, its default). Conduit now matches this default, with `RunExceptionActionsForAllExceptions()` as the opt-in equivalent of `ApplyForAllExceptions` (ADR-0022).
 - MediatR's scan registers open-generic, catch-all handlers and actions. Conduit's scan throws on generic types.
 - MediatR tries the most-derived exception type first and ranks by assembly/namespace proximity. Conduit sorts by explicit `Order` only.
 
-**Notes**: Core gap closed; the action ordering default is tracked in `ROADMAP.md`.
+**Notes**: Closed, including the action ordering default (ADR-0022).
 
 ### 6. Streaming requests (`IStreamRequest<TResponse>` / `IAsyncEnumerable`)
 
@@ -143,6 +143,6 @@ Ranked by how load-bearing the missing feature would likely be for someone porti
 
 5. **Generic handler registration hardening (item 8).** Lower priority: the underlying open-generic-stage mechanism already works (`ValidationStage<,>`), so this is more "expose and harden an existing internal pattern for user handlers, with the same kind of safety limits MediatR added (`MaxGenericTypeParameters` etc.)" than "build a new capability."
 
-Not ranked above: the exception action ordering default, tracked in `ROADMAP.md`. Constrained default stages (docs-check item 1) are now skipped for requests that don't satisfy their constraints. See the docs-check file.
+Not ranked above: the exception action ordering default now matches MediatR (ADR-0022). Constrained default stages (docs-check item 1) are now skipped for requests that don't satisfy their constraints. See the docs-check file.
 
 Not counted as a gap: exception handlers and actions (item 5, implemented per ADR-0016, with the differences listed there), pre/post-processors (item 4) and assembly scanning (item 7) — Conduit already has direct or superior equivalents for both (the `Stage` model natively supports pre/post placement, and `RegisterHandlersFromAssemblyContaining`/`RegisterPipesFromAssemblyContaining`/`AddValidation()` already do reflection-based registration), so porting MediatR usage of those specific features should be largely mechanical.
