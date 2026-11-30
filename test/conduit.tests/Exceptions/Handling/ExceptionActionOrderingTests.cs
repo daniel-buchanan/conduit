@@ -73,6 +73,41 @@ public class ExceptionActionOrderingTests
         }
     }
 
+    public class FailingHandler(Calls calls) : IRequestExceptionHandler<OrderRequest, OrderResponse, InvalidOperationException>
+    {
+        public int Order => 0;
+
+        public Task HandleAsync(OrderRequest request, InvalidOperationException exception,
+            ExceptionHandlerState<OrderResponse> state, CancellationToken cancellationToken)
+        {
+            calls.Add("handler");
+            throw new NotSupportedException("handler failed");
+        }
+    }
+
+    public class HandlerFailureAction(Calls calls) : IRequestExceptionAction<OrderRequest, NotSupportedException>
+    {
+        public int Order => 0;
+
+        public Task ExecuteAsync(OrderRequest request, NotSupportedException exception, CancellationToken cancellationToken)
+        {
+            calls.Add($"action:{exception.Message}");
+            return Task.CompletedTask;
+        }
+    }
+
+    public class DecliningStageHandler(Calls calls) : IStageExceptionHandler<OrderRequest, OrderResponse, InvalidOperationException>
+    {
+        public int Order => 0;
+
+        public Task HandleAsync(OrderRequest request, InvalidOperationException exception,
+            ExceptionHandlerState<OrderResponse> state, CancellationToken cancellationToken)
+        {
+            calls.Add("handler");
+            return Task.CompletedTask;
+        }
+    }
+
     public class RecoveringStageHandler(Calls calls) : IStageExceptionHandler<OrderRequest, OrderResponse, InvalidOperationException>
     {
         public int Order => 0;
@@ -170,6 +205,59 @@ public class ExceptionActionOrderingTests
         {
             s.AddTransient<IRequestExceptionHandler<OrderRequest, OrderResponse, InvalidOperationException>, RecoveringHandler>();
             s.AddTransient<IRequestExceptionAction<OrderRequest, InvalidOperationException>, AlertAction>();
+        }, c => c.RunExceptionActionsForAllExceptions());
+
+        var response = await pipe.PushAsync(new OrderRequest());
+
+        Assert.Equal("recovered", response!.Value);
+        Assert.Equal(["action", "handler"], calls);
+    }
+
+    [Fact]
+    public async Task When_A_Handler_Throws_The_Actions_For_The_Handlers_Exception_Should_Run_Not_The_Original()
+    {
+        // Matches MediatR, whose action behavior wraps its handler behavior and so sees the handler's exception.
+        var (pipe, calls) = Build(p => p.AddHandler<ThrowingHandler>(), s =>
+        {
+            s.AddTransient<IRequestExceptionHandler<OrderRequest, OrderResponse, InvalidOperationException>, FailingHandler>();
+            s.AddTransient<IRequestExceptionAction<OrderRequest, InvalidOperationException>, AlertAction>();
+            s.AddTransient<IRequestExceptionAction<OrderRequest, NotSupportedException>, HandlerFailureAction>();
+        });
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => pipe.PushAsync(new OrderRequest()));
+
+        Assert.Equal(["handler", "action:handler failed"], calls);
+    }
+
+    [Fact]
+    public async Task A_Stage_Exception_Action_Should_Run_After_The_Handlers_When_None_Handled_The_Exception()
+    {
+        var (pipe, calls) = Build(p =>
+        {
+            p.AddStage<ThrowingPreStage>();
+            p.AddHandler<ThrowingHandler>();
+        }, s =>
+        {
+            s.AddTransient<IStageExceptionHandler<OrderRequest, OrderResponse, InvalidOperationException>, DecliningStageHandler>();
+            s.AddTransient<IStageExceptionAction<OrderRequest, InvalidOperationException>, AlertStageAction>();
+        });
+
+        await Assert.ThrowsAsync<StageFailedException>(() => pipe.PushAsync(new OrderRequest()));
+
+        Assert.Equal(["handler", "action"], calls);
+    }
+
+    [Fact]
+    public async Task RunExceptionActionsForAllExceptions_Should_Run_Stage_Actions_Before_The_Handlers_Even_When_Handled()
+    {
+        var (pipe, calls) = Build(p =>
+        {
+            p.AddStage<ThrowingPreStage>();
+            p.AddHandler<ThrowingHandler>();
+        }, s =>
+        {
+            s.AddTransient<IStageExceptionHandler<OrderRequest, OrderResponse, InvalidOperationException>, RecoveringStageHandler>();
+            s.AddTransient<IStageExceptionAction<OrderRequest, InvalidOperationException>, AlertStageAction>();
         }, c => c.RunExceptionActionsForAllExceptions());
 
         var response = await pipe.PushAsync(new OrderRequest());
