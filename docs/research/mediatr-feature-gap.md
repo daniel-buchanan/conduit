@@ -123,7 +123,7 @@ Source: `https://raw.githubusercontent.com/LuckyPennySoftware/MediatR/main/src/M
 
 ### 10. Runtime-typed dispatch and value-type responses (added 2026-11-26)
 
-- **Runtime-typed dispatch**: `ISender.Send(object request, CancellationToken)` returns `Task<object?>`, so a caller holding a request whose type is only known at runtime (deserialized from a queue, routed by a generic endpoint) can send it without reflection. Source: `https://raw.githubusercontent.com/LuckyPennySoftware/MediatR/main/src/MediatR/ISender.cs`. Conduit only has `PushAsync<TResponse>(IRequest<TResponse>, ...)` (`src/conduit/IConduit.cs`); the caller must know `TResponse` at compile time or close the generic method by reflection.
+- **Runtime-typed dispatch**: `ISender.Send(object request, CancellationToken)` returns `Task<object?>`, so a caller holding a request whose type is only known at runtime (deserialized from a queue, routed by a generic endpoint) can send it without reflection. Source: `https://raw.githubusercontent.com/LuckyPennySoftware/MediatR/main/src/MediatR/ISender.cs`. Conduit only has `PushAsync<TResponse>(IRequest<TResponse>, ...)` (`src/conduit/IConduit.cs`); the caller must know `TResponse` at compile time or close the generic method by reflection. **Update**: closed. `IConduit.PushObjectAsync` and `PushObjectWithDebugAsync` now cover this (ADR-0023).
 - **Value-type responses**: MediatR's `TResponse` is unconstrained. Conduit's `IRequest<TResult> where TResult : class` (`src/conduit/IRequest.cs`) rejects `int`, `bool`, `Guid` and similar, so those need a wrapper class. The `class` constraint repeats through `IConduit`, `IPipe`, `IRequestHandler` and the stage types.
 - **Smaller differences, not tracked**: handlers are always Scoped in Conduit (`ReflectionHelper.cs`) and always Transient in MediatR (its `cfg.Lifetime` governs only `IMediator`/`ISender`/`IPublisher`); and each scan call takes one assembly with no type filter, where MediatR takes several plus `TypeEvaluator`. ADR-0020 already describes the lambda selector that would cover the latter.
 
@@ -137,7 +137,7 @@ Ranked by how load-bearing the missing feature would likely be for someone porti
 
 2. **`INotification`/`Publish` pub-sub (item 2).** Any MediatR codebase using domain events (`Publish` to N handlers) has no path onto Conduit at all today — confirmed by the absence of any multi-handler dispatch path in `Conduit.cs`/`IConduit.cs` and by `PipeAlreadyRegisteredException` actively enforcing 1:1. This is the gap `CONTEXT.md` itself flags as "known, not yet designed," so it's already on the project's radar, but it remains a hard blocker for that class of usage.
 
-3. **Runtime-typed dispatch and value-type responses (item 10).** Code that sends deserialized messages through `Send(object)` has no direct path; it needs reflection to close `PushAsync<TResponse>`. Handlers returning `int`/`bool`/`Guid` need a wrapper class.
+3. **Runtime-typed dispatch and value-type responses (item 10).** Pushing a runtime-typed request is now covered by `PushObjectAsync`. Handlers returning `int`/`bool`/`Guid` need a wrapper class.
 
 4. **Streaming requests (item 6).** Complete absence. Likely lower real-world impact than #1–#3 (a smaller fraction of MediatR codebases use `IStreamRequest`). Now tracked in `ROADMAP.md`.
 
