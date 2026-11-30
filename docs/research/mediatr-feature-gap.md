@@ -30,7 +30,7 @@ Source: `https://raw.githubusercontent.com/LuckyPennySoftware/MediatR/main/src/M
 - `IRequest<TResult> where TResult : class` — `src/conduit/IRequest.cs:7`. No `IBaseRequest`-style non-generic parent, no covariance (`out`), and `TResult` is constrained to `class` (MediatR allows value-type responses).
 - `IRequestHandler<TRequest,TResponse> : IPipeStage<TRequest,TResponse>, IRequestHandler` with `HandleAsync` — `src/conduit/IRequestHandler.cs:16-27`.
 - Dispatch: `IConduit.PushAsync<TResponse>(IRequest<TResponse>, CancellationToken)` — `src/conduit/IConduit.cs`, implemented in `src/conduit/Conduit.cs` (resolves `IPipe<,>` from DI, throws `PipeNotFoundException`).
-- No void-response request type (`IRequest` with no type parameter) — every Conduit request must declare a reference-type response.
+- No void-response request type (`IRequest` with no type parameter) — every Conduit request must declare a reference-type response. **Update**: closed. A void `IRequest : IRequest<Unit>` with `RequestHandler<TRequest>`, plus a common `IBaseRequest`; `IRequest<TResponse>` deliberately stays invariant (ADR-0024).
 
 **Notes**: This is Conduit's core, well-covered surface — ADR-0001 documents the deliberate `Push`/`Send` naming departure only; the request/response contract itself is intended to match MediatR's.
 

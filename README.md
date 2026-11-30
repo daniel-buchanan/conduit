@@ -56,6 +56,22 @@ object request = JsonSerializer.Deserialize(body, requestType)!;
 object? response = await conduit.PushObjectAsync(request);
 ```
 
+A request with nothing to return implements `IRequest`, and its handler derives from `RequestHandler<TRequest>`. Its response type is `Unit`, so explicit registration uses `RegisterHandler<TRequest, Unit, THandler>` ([ADR-0024](docs/adr/0024-void-requests-are-requests-of-unit-and-irequest-stays-invariant.md)):
+
+```csharp
+public record ArchiveOrder(Guid Id) : IRequest;
+
+public class ArchiveOrderHandler(ILog logger) : RequestHandler<ArchiveOrder>(logger)
+{
+    public override Task HandleAsync(ArchiveOrder request, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+}
+
+await conduit.PushAsync(new ArchiveOrder(id));
+```
+
+Every request, typed or void, implements `IBaseRequest`.
+
 `IConduit` is transient and resolves pipes and handlers from the scope it was resolved in. Inject it into controllers or other scoped services; from a singleton (e.g. a `BackgroundService`), create a scope and resolve `IConduit` from it ([ADR-0017](docs/adr/0017-conduit-resolves-pipes-from-the-callers-scope.md)).
 
 ## Validation
