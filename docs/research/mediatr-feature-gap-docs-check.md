@@ -1,5 +1,7 @@
 # Docs check: `mediatr-feature-gap.md` against MediatR's primary sources
 
+> **Superseded** by [mediatr-12.5.0-compatibility.md](mediatr-12.5.0-compatibility.md). This note compares against MediatR `main` (v15); Conduit targets parity only with v12.5.0, the last Apache 2.0 release. Kept for history.
+
 Checked 2026-11-26 against MediatR `main` (latest release v15.0.0, 2026-11-12). Sources: README, the official docs (the wiki now redirects to docs.mediatr.io, whose source is `docs/source/*.md` in the repo; read raw from there), source under `src/`, and GitHub releases 12.3 through 15.0. Every source fetched; none failed.
 
 ## Verdict
