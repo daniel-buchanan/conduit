@@ -1,5 +1,7 @@
 # Feature gap: Conduit vs. MediatR
 
+> **Superseded** by [mediatr-12.5.0-compatibility.md](mediatr-12.5.0-compatibility.md). This note compares against MediatR `main` (v15); Conduit targets parity only with v12.5.0, the last Apache 2.0 release. Kept for history.
+
 > **Update, 2026-11-26.** Re-checked against `main`. Since the original write-up:
 > - Exception handlers and actions (item 5) are now implemented ([ADR-0016](../adr/0016-request-and-stage-exception-handlers.md)). That gap is closed.
 > - The scan methods were renamed to `Register{Handlers,Pipes,ExceptionHandlers}FromAssemblyContaining<T>()` ([ADR-0020](../adr/0020-assembly-scan-methods-are-named-from-assembly-containing.md)). The old names below have been updated.
