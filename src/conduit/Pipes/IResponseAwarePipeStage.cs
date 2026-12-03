@@ -22,12 +22,12 @@ public interface IResponseAwarePipeStage<TRequest, TResponse> : IPipeStage<TRequ
     /// </summary>
     /// <param name="instanceId">A unique identifier for the current pipe instance.</param>
     /// <param name="request">The request to process.</param>
-    /// <param name="response">The current response, or null if no earlier stage has produced one.</param>
+    /// <param name="currentResponse">The current response, or null if no earlier stage has produced one.</param>
     /// <param name="cancellationToken">A cancellation token to observe while waiting for the task to complete.</param>
     /// <returns>A task that represents the asynchronous operation, returning the stage result.</returns>
     Task<StageResult<TRequest, TResponse>> ExecuteAsync(
         Guid instanceId,
         TRequest request,
-        TResponse? response,
+        TResponse? currentResponse,
         CancellationToken cancellationToken = default);
 }

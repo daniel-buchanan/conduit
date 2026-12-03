@@ -24,30 +24,25 @@ public abstract class ResponseAwarePipeStage<TRequest, TResponse>(ILog logger) :
     /// </summary>
     /// <param name="instanceId">A unique identifier for the current pipe instance.</param>
     /// <param name="request">The request to process.</param>
-    /// <param name="response">The current response, or null if no earlier stage has produced one.</param>
+    /// <param name="currentResponse">The current response, or null if no earlier stage has produced one.</param>
     /// <param name="cancellationToken">A cancellation token to observe while waiting for the task to complete.</param>
     /// <returns>A task that represents the asynchronous operation, returning the stage result.</returns>
     protected abstract Task<StageResult<TRequest, TResponse>> ExecuteInternalAsync(
-        Guid instanceId, TRequest request, TResponse? response, CancellationToken cancellationToken);
+        Guid instanceId, TRequest request, TResponse? currentResponse, CancellationToken cancellationToken);
 
     /// <inheritdoc/>
     public Task<StageResult<TRequest, TResponse>> ExecuteAsync(
         Guid instanceId,
         TRequest request,
-        TResponse? response,
+        TResponse? currentResponse,
         CancellationToken cancellationToken = default)
-        => ExecuteInternalAsync(instanceId, request, response, cancellationToken);
+        => ExecuteInternalAsync(instanceId, request, currentResponse, cancellationToken);
 
-    /// <summary>
-    /// Executes the stage with no response, for a caller that does not track one.
-    /// </summary>
-    /// <param name="instanceId">A unique identifier for the current pipe instance.</param>
-    /// <param name="request">The request to process.</param>
-    /// <param name="cancellationToken">A cancellation token to observe while waiting for the task to complete.</param>
-    /// <returns>A task that represents the asynchronous operation, returning the stage result.</returns>
-    public Task<StageResult<TRequest, TResponse>> ExecuteAsync(
+    // Required by IPipeStage, but the pipe never calls it for a response-aware stage. Implemented explicitly so it
+    // stays off the class's public surface: a caller holding the class gets only the overload that takes a response.
+    Task<StageResult<TRequest, TResponse>> IPipeStage<TRequest, TResponse>.ExecuteAsync(
         Guid instanceId,
         TRequest request,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken)
         => ExecuteInternalAsync(instanceId, request, null, cancellationToken);
 }
