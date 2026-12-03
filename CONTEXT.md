@@ -19,6 +19,10 @@ _Avoid_: Pipeline (used interchangeably in comments, but "Pipe" is the canonical
 One unit of work within a `Pipe`. Stages execute as a flat, ordered sequence — each stage runs to completion before the next starts. There is no onion-style middleware chaining (a stage cannot itself decide whether to invoke "the next stage"); see [ADR-0002](docs/adr/0002-flat-sequential-stage-execution.md).
 _Avoid_: Middleware, filter.
 
+**Response-aware stage**:
+A `Stage` that also receives the current response: null before any stage has produced one, otherwise the latest non-null response. It opts in by implementing `IResponseAwarePipeStage<TRequest,TResponse>`, usually by deriving from `ResponseAwarePipeStage<TRequest,TResponse>`. It is how a post-execution stage reads the `Handler`'s response, as MediatR's `IRequestPostProcessor` does ([ADR-0025](docs/adr/0025-response-aware-stages-opt-in-through-a-separate-interface.md)).
+_Avoid_: Post-processor (MediatR's term; a response-aware stage can sit anywhere in the `Pipe`).
+
 **Handler**:
 The stage that contains the request's actual business logic (`IRequestHandler<TRequest,TResponse>`/`RequestHandler<TRequest,TResponse>`). A Handler *is* a Stage — it implements `IPipeStage` directly rather than being wrapped by a separate adapter stage.
 

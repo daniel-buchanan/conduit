@@ -50,7 +50,7 @@ public class BuildablePipe<TRequest, TResponse>(ILog logger, IServiceProvider se
         var stagesRun = stages.Length;
         for (var i = 0; i < stages.Length; i++)
         {
-            var result = await ExecuteStage(i, instanceId, stages[i], stageTimer, request, cancellationToken, withMetrics);
+            var result = await ExecuteStage(i, instanceId, stages[i], stageTimer, request, response, cancellationToken, withMetrics);
             metrics?[i] = result.Metric!;
 
             if (response is not null && result.Response is not null && !Equals(response, result.Response))
