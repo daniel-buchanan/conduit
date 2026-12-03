@@ -26,28 +26,6 @@ public abstract class Pipe<TRequest, TResponse>(
     public abstract Task<DebugResult<TResponse?>> PushWithDebugAsync(TRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Execute an individual stage, with or without metrics.
-    /// </summary>
-    /// <param name="index">The index of the stage.</param>
-    /// <param name="instanceId">The ID of the pipe run.</param>
-    /// <param name="stageType">The stage to be executed.</param>
-    /// <param name="stageTimer">The timer being used for getting stage metrics.</param>
-    /// <param name="request">The request being processed.</param>
-    /// <param name="cancellationToken">A cancellation token.</param>
-    /// <param name="withMetrics">Whether to provide metrics on the stage.</param>
-    /// <returns>A record containing the Response, optionally the Metrics for the Stage, and whether execution short-circuited.</returns>
-    /// <exception cref="StageNotFoundException">This exception will be thrown in the stage cannot be found.</exception>
-    protected Task<(TResponse? Response, StageMetric? Metric, bool ShortCircuited)> ExecuteStage(
-        int index,
-        Guid instanceId,
-        Type stageType,
-        Stopwatch? stageTimer,
-        TRequest request,
-        CancellationToken cancellationToken,
-        bool withMetrics)
-        => ExecuteStage(index, instanceId, stageType, stageTimer, request, currentResponse: null, cancellationToken, withMetrics);
-
-    /// <summary>
     /// Execute an individual stage, with or without metrics, passing the response produced so far to a stage
     /// that implements <see cref="IResponseAwarePipeStage{TRequest,TResponse}"/>.
     /// </summary>

@@ -8,4 +8,4 @@ Conduit adds `IResponseAwarePipeStage<TRequest, TResponse>`, which extends `IPip
 
 **The current response, not only the handler's.** A stage could instead receive the handler's response alone. But ADR-0005 makes the response a running value that any stage may replace. Passing the value the pipe would return at that point keeps a response-aware stage consistent with what the caller gets back.
 
-`Pipe.ExecuteStage` gains an overload that takes the current response. The old signature is kept and passes null, so a custom `Pipe` subclass that calls it still compiles.
+`Pipe.ExecuteStage` now takes the current response as a parameter, and the old signature is removed rather than kept as an overload that passes null. A kept overload would hand a response-aware stage null without warning, and nothing consumes Conduit yet, so breaking the protected signature costs nothing now.
