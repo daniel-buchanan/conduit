@@ -32,12 +32,6 @@ MediatR's `TResponse` is unconstrained. Conduit's `IRequest<TResult> where TResu
 
 **Status**: added 2026-11-26. Medium. If it lands, `Unit` (the void-request response, ADR-0024) can become a struct.
 
-### 5. Post-execution stages that read the response
-
-MediatR's `IRequestPostProcessor<TRequest,TResponse>` receives the handler's response. Conduit's post-execution stages run after the handler but receive only the request (`src/conduit/Pipes/IPipeStage.cs`; `src/conduit/Pipes/BuildablePipe.cs`). A stage can replace the response (ADR-0005) but cannot read it, so post-processors that log, audit, cache or publish based on the response cannot be ported. Research §3.18.
-
-**Status**: added 2026-12-04; previously listed under "Not gaps", which held for pre-processors only. Medium.
-
 ### 6. Generic handlers
 
 MediatR's `RegisterGenericHandlers` lets the scan register open-generic request handlers, closing each over every scanned type that satisfies its constraints (with registration limits). Conduit's `RegisterHandlersFromAssemblyContaining` throws on an open generic type (`src/conduit/Helpers/ReflectionHelper.cs`); a closed form can only be registered by hand (`RegisterHandler<Ping, Pong, GenericHandler<Ping, Pong>>()`). The open-generic mechanism already works for framework stages (`ValidationStage<,>`). Research §3.28.
@@ -88,6 +82,6 @@ MediatR 14.3+ (beyond the 12.5.0 baseline) closes an open behavior whose type pa
 
 ## Not gaps (parity already exists)
 
-- **Pre-processors** — Conduit's default pre-execution stages (`AddDefaultPreExecutionStage`) cover MediatR's `IRequestPreProcessor`. (Post-processors are item 5: post stages can't read the response.)
+- **Pre/post-processors** — Conduit's default pre-execution stages (`AddDefaultPreExecutionStage`) cover MediatR's `IRequestPreProcessor`. A response-aware stage after the handler (`ResponseAwarePipeStage<,>`, ADR-0025) covers `IRequestPostProcessor`.
 - **Assembly scanning / auto-registration** — `RegisterHandlersFromAssemblyContaining`, `RegisterExceptionHandlersFromAssemblyContaining`, `RegisterPipesFromAssemblyContaining` and `AddValidation()`'s app-domain scan cover `AddMediatR`'s scan. Missing scan inputs and filters are item 9.
 - **Deliberate divergences** — void requests as `IRequest<Unit>` and invariant `IRequest<T>` (ADR-0024), `PushObjectAsync` as a separate strict method (ADR-0023), wrapping unhandled exceptions in `StageFailedException` (ADR-0004), and the transient `IConduit` (ADR-0017). Each is recorded in its ADR; see the research's verdict table for the full list.

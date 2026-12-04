@@ -26,13 +26,15 @@ public abstract class Pipe<TRequest, TResponse>(
     public abstract Task<DebugResult<TResponse?>> PushWithDebugAsync(TRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Execute an individual stage, with or without metrics.
+    /// Execute an individual stage, with or without metrics, passing the response produced so far to a stage
+    /// that implements <see cref="IResponseAwarePipeStage{TRequest,TResponse}"/>.
     /// </summary>
     /// <param name="index">The index of the stage.</param>
     /// <param name="instanceId">The ID of the pipe run.</param>
     /// <param name="stageType">The stage to be executed.</param>
     /// <param name="stageTimer">The timer being used for getting stage metrics.</param>
     /// <param name="request">The request being processed.</param>
+    /// <param name="currentResponse">The response produced by earlier stages, or null if none has produced one.</param>
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <param name="withMetrics">Whether to provide metrics on the stage.</param>
     /// <returns>A record containing the Response, optionally the Metrics for the Stage, and whether execution short-circuited.</returns>
@@ -43,6 +45,7 @@ public abstract class Pipe<TRequest, TResponse>(
         Type stageType,
         Stopwatch? stageTimer,
         TRequest request,
+        TResponse? currentResponse,
         CancellationToken cancellationToken,
         bool withMetrics)
     {
@@ -63,7 +66,9 @@ public abstract class Pipe<TRequest, TResponse>(
 
         try
         {
-            var stageResponse = await stage.ExecuteAsync(instanceId, request, cancellationToken);
+            var stageResponse = stage is IResponseAwarePipeStage<TRequest, TResponse> responseAware
+                ? await responseAware.ExecuteAsync(instanceId, request, currentResponse, cancellationToken)
+                : await stage.ExecuteAsync(instanceId, request, cancellationToken);
 
             if (!stageResponse.IsSuccessful)
             {
