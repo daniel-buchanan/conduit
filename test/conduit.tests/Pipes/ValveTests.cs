@@ -1,0 +1,332 @@
+using conduit.Exceptions.Handling;
+using conduit.logging;
+using conduit.Pipes;
+using conduit.Pipes.Stages;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+using Xunit;
+
+namespace conduit.tests.Pipes;
+
+public class ValveTests
+{
+    public class FlowRequest : IRequest<FlowResponse>;
+
+    public class FlowResponse
+    {
+        public string Value { get; set; } = string.Empty;
+    }
+
+    public class Trace
+    {
+        public List<string> Steps { get; } = [];
+        public CancellationToken HandlerToken { get; set; }
+        public CancellationToken ValveToken { get; set; }
+    }
+
+    public class FlowHandler(ILog logger, Trace trace) : RequestHandler<FlowRequest, FlowResponse>(logger)
+    {
+        public override Task<FlowResponse> HandleAsync(FlowRequest request, CancellationToken cancellationToken = default)
+        {
+            trace.Steps.Add("handler");
+            trace.HandlerToken = cancellationToken;
+            return Task.FromResult(new FlowResponse { Value = "handled" });
+        }
+    }
+
+    public class TracingValve(Trace trace) : IValve<FlowRequest, FlowResponse>
+    {
+        public async Task<FlowResponse> ExecuteAsync(FlowRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
+        {
+            trace.Steps.Add("before");
+            var response = await downstream();
+            trace.Steps.Add("after");
+            return response;
+        }
+    }
+
+    public class ReplacingValve : IValve<FlowRequest, FlowResponse>
+    {
+        public async Task<FlowResponse> ExecuteAsync(FlowRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
+        {
+            var response = await downstream();
+            return new FlowResponse { Value = response.Value + "+replaced" };
+        }
+    }
+
+    public class ClosedValve(Trace trace) : IValve<FlowRequest, FlowResponse>
+    {
+        public Task<FlowResponse> ExecuteAsync(FlowRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
+        {
+            trace.Steps.Add("closed");
+            return Task.FromResult(new FlowResponse { Value = "cached" });
+        }
+    }
+
+    public class PostStage(ILog logger, Trace trace) : ResponseAwarePipeStage<FlowRequest, FlowResponse>(logger)
+    {
+        protected override Task<StageResult<FlowRequest, FlowResponse>> ExecuteInternalAsync(
+            Guid instanceId, FlowRequest request, FlowResponse? currentResponse, CancellationToken cancellationToken)
+        {
+            trace.Steps.Add($"post:{currentResponse?.Value}");
+            return Task.FromResult(StageResult.WithIndeterminateResult<FlowRequest, FlowResponse>(GetType()));
+        }
+    }
+
+    public class NamedValve<TName>(Trace trace) : IValve<FlowRequest, FlowResponse>
+    {
+        public async Task<FlowResponse> ExecuteAsync(FlowRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
+        {
+            trace.Steps.Add($"{typeof(TName).Name}:in");
+            var response = await downstream();
+            trace.Steps.Add($"{typeof(TName).Name}:out");
+            return response;
+        }
+    }
+
+    public class Outer;
+    public class Inner;
+
+    public interface IAudited;
+
+    public class AuditedRequest : IRequest<FlowResponse>, IAudited;
+
+    public class AuditedHandler(ILog logger) : RequestHandler<AuditedRequest, FlowResponse>(logger)
+    {
+        public override Task<FlowResponse> HandleAsync(AuditedRequest request, CancellationToken cancellationToken = default)
+            => Task.FromResult(new FlowResponse { Value = "audited" });
+    }
+
+    public class AuditValve<TRequest, TResponse>(Trace trace) : IValve<TRequest, TResponse>
+        where TRequest : class, IRequest<TResponse>, IAudited
+        where TResponse : class
+    {
+        public Task<TResponse> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken)
+        {
+            trace.Steps.Add($"audit:{typeof(TRequest).Name}");
+            return downstream();
+        }
+    }
+
+    public class AuditedOnlyValve(Trace trace) : IValve<AuditedRequest, FlowResponse>
+    {
+        public Task<FlowResponse> ExecuteAsync(AuditedRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
+        {
+            trace.Steps.Add("audited-only");
+            return downstream();
+        }
+    }
+
+    public class ThrowingValve : IValve<FlowRequest, FlowResponse>
+    {
+        public Task<FlowResponse> ExecuteAsync(FlowRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
+            => throw new InvalidOperationException("valve boom");
+    }
+
+    public class RecoveringRequestHandler : IRequestExceptionHandler<FlowRequest, FlowResponse, InvalidOperationException>
+    {
+        public int Order => 0;
+
+        public Task HandleAsync(FlowRequest request, InvalidOperationException exception,
+            ExceptionHandlerState<FlowResponse> state, CancellationToken cancellationToken)
+        {
+            state.SetHandled(new FlowResponse { Value = $"recovered:{exception.Message}" });
+            return Task.CompletedTask;
+        }
+    }
+
+    public class TimeoutValve(Trace trace) : IValve<FlowRequest, FlowResponse>
+    {
+        public async Task<FlowResponse> ExecuteAsync(FlowRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            trace.ValveToken = timeout.Token;
+            return await downstream(timeout.Token);
+        }
+    }
+
+    public class HandlerAwareValve<TRequest, TResponse, THandler> : IValve<TRequest, TResponse>
+        where TRequest : class, IRequest<TResponse>
+        where TResponse : class
+    {
+        public Task<TResponse> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken)
+            => downstream();
+    }
+
+    private static (IConduit Conduit, Trace Trace) Build(Action<IConduitConfigurationBuilder> configure)
+    {
+        var services = new ServiceCollection();
+        var trace = new Trace();
+        services.AddSingleton(trace);
+        services.AddConduit(configure, new Mock<ILog>().Object);
+        return (services.BuildServiceProvider().CreateScope().ServiceProvider.GetRequiredService<IConduit>(), trace);
+    }
+
+    [Fact]
+    public async Task PushAsync_Should_Run_A_Valve_Before_And_After_The_Handler()
+    {
+        // Arrange
+        var (conduit, trace) = Build(c => c
+            .AddValve(typeof(TracingValve))
+            .RegisterHandler<FlowRequest, FlowResponse, FlowHandler>());
+
+        // Act
+        var response = await conduit.PushAsync(new FlowRequest());
+
+        // Assert
+        Assert.Equal("handled", response!.Value);
+        Assert.Equal(["before", "handler", "after"], trace.Steps);
+    }
+
+    [Fact]
+    public async Task PushAsync_Should_Return_The_Response_A_Valve_Replaces()
+    {
+        // Arrange
+        var (conduit, _) = Build(c => c
+            .AddValve(typeof(ReplacingValve))
+            .RegisterHandler<FlowRequest, FlowResponse, FlowHandler>());
+
+        // Act
+        var response = await conduit.PushAsync(new FlowRequest());
+
+        // Assert
+        Assert.Equal("handled+replaced", response!.Value);
+    }
+
+    [Fact]
+    public async Task PushAsync_Should_Skip_The_Handler_When_A_Valve_Does_Not_Call_Downstream_And_Still_Run_Post_Stages()
+    {
+        // Arrange
+        var (conduit, trace) = Build(c => c
+            .AddValve(typeof(ClosedValve))
+            .RegisterPipe<FlowRequest, FlowResponse>(p =>
+            {
+                p.AddHandler<FlowHandler>();
+                p.AddStage<PostStage>();
+            }));
+
+        // Act
+        var response = await conduit.PushAsync(new FlowRequest());
+
+        // Assert
+        Assert.Equal("cached", response!.Value);
+        Assert.Equal(["closed", "post:cached"], trace.Steps);
+    }
+
+    [Fact]
+    public async Task PushAsync_Should_Run_The_First_Added_Valve_Outermost()
+    {
+        // Arrange
+        var (conduit, trace) = Build(c => c
+            .AddValve(typeof(NamedValve<Outer>))
+            .AddValve(typeof(NamedValve<Inner>))
+            .RegisterHandler<FlowRequest, FlowResponse, FlowHandler>());
+
+        // Act
+        await conduit.PushAsync(new FlowRequest());
+
+        // Assert
+        Assert.Equal(["Outer:in", "Inner:in", "handler", "Inner:out", "Outer:out"], trace.Steps);
+    }
+
+    [Fact]
+    public async Task PushAsync_Should_Run_A_Pipes_Own_Valve_Inside_The_Global_Valves()
+    {
+        // Arrange
+        var (conduit, trace) = Build(c => c
+            .AddValve(typeof(NamedValve<Outer>))
+            .RegisterPipe<FlowRequest, FlowResponse>(p => p
+                .AddValve<NamedValve<Inner>>()
+                .AddHandler<FlowHandler>()));
+
+        // Act
+        await conduit.PushAsync(new FlowRequest());
+
+        // Assert
+        Assert.Equal(["Outer:in", "Inner:in", "handler", "Inner:out", "Outer:out"], trace.Steps);
+    }
+
+    [Fact]
+    public async Task PushAsync_Should_Apply_A_Valve_Only_To_The_Pipes_It_Fits()
+    {
+        // Arrange: an open valve constrained to IAudited requests, and a closed valve for AuditedRequest only.
+        var (conduit, trace) = Build(c => c
+            .AddValve(typeof(AuditValve<,>))
+            .AddValve(typeof(AuditedOnlyValve))
+            .RegisterHandler<FlowRequest, FlowResponse, FlowHandler>()
+            .RegisterHandler<AuditedRequest, FlowResponse, AuditedHandler>());
+
+        // Act
+        await conduit.PushAsync(new FlowRequest());
+        await conduit.PushAsync(new AuditedRequest());
+
+        // Assert: neither valve wrapped FlowRequest; both wrapped AuditedRequest.
+        Assert.Equal(["handler", "audit:AuditedRequest", "audited-only"], trace.Steps);
+    }
+
+    [Fact]
+    public async Task PushAsync_Should_Send_A_Valves_Exception_To_The_Request_Exception_Handlers()
+    {
+        // Arrange: valves and the handler form one handler step, so a valve's exception is a handler exception.
+        var (conduit, _) = Build(c =>
+        {
+            c.AddValve(typeof(ThrowingValve)).RegisterHandler<FlowRequest, FlowResponse, FlowHandler>();
+            c.AddDescriptor(ServiceDescriptor.Transient<
+                IRequestExceptionHandler<FlowRequest, FlowResponse, InvalidOperationException>, RecoveringRequestHandler>());
+        });
+
+        // Act
+        var response = await conduit.PushAsync(new FlowRequest());
+
+        // Assert
+        Assert.Equal("recovered:valve boom", response!.Value);
+    }
+
+    [Fact]
+    public async Task PushAsync_Should_Give_The_Handler_The_Token_A_Valve_Passes_Downstream()
+    {
+        // Arrange
+        var (conduit, trace) = Build(c => c
+            .AddValve(typeof(TimeoutValve))
+            .RegisterHandler<FlowRequest, FlowResponse, FlowHandler>());
+
+        // Act
+        await conduit.PushAsync(new FlowRequest());
+
+        // Assert
+        Assert.True(trace.ValveToken.CanBeCanceled);
+        Assert.Equal(trace.ValveToken, trace.HandlerToken);
+    }
+
+    [Fact]
+    public async Task PushAsync_Should_Give_The_Handler_The_Push_Token_When_A_Valve_Passes_Default()
+    {
+        // Arrange: TracingValve calls downstream() with no token.
+        var (conduit, trace) = Build(c => c
+            .AddValve(typeof(TracingValve))
+            .RegisterHandler<FlowRequest, FlowResponse, FlowHandler>());
+        using var push = new CancellationTokenSource();
+
+        // Act
+        await conduit.PushAsync(new FlowRequest(), push.Token);
+
+        // Assert
+        Assert.Equal(push.Token, trace.HandlerToken);
+    }
+
+    [Theory]
+    [InlineData(typeof(HandlerAwareValve<,,>))]
+    [InlineData(typeof(Trace))]
+    public void AddValve_Should_Reject_A_Type_That_Is_Not_A_Valve_Over_TRequest_And_TResponse(Type valve)
+    {
+        // Arrange
+        var services = new ServiceCollection();
+
+        // Act
+        var act = () => services.AddConduit(c => c.AddValve(valve), new Mock<ILog>().Object);
+
+        // Assert: rejected at configuration, not on the first push.
+        var exception = Assert.Throws<ArgumentException>(act);
+        Assert.Contains(valve.Name, exception.Message);
+    }
+}

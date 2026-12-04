@@ -36,6 +36,20 @@ public static class StageMaterializer
             .OfType<Type>();
 
     /// <summary>
+    /// The valves that wrap one pipe's handler, closed over its types, in order. Skips an open generic valve whose
+    /// generic constraints the pipe's types don't satisfy, and a closed valve for another request/response pair
+    /// (ADR-0026).
+    /// </summary>
+    public static IEnumerable<Type> MaterializeValves(IEnumerable<Type> valveTypes, Type request, Type response)
+    {
+        var fits = typeof(IValve<,>).MakeGenericType(request, response);
+        return valveTypes
+            .Select(t => TryMaterialize(t, request, response))
+            .OfType<Type>()
+            .Where(fits.IsAssignableFrom);
+    }
+
+    /// <summary>
     /// Closes an open generic stage type over the given request/response (and, for a 3-parameter stage,
     /// handler) types. Returns the type unchanged if it isn't an open generic type definition, and
     /// <c>null</c> if the types don't satisfy the stage's generic constraints.

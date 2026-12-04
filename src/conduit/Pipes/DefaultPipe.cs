@@ -26,5 +26,5 @@ public class DefaultPipe<TRequest, TResponse> : BuildablePipe<TRequest, TRespons
         ILog logger, 
         IServiceProvider provider, 
         DefaultPipeConfiguration<TRequest, TResponse, IRequestHandler<TRequest, TResponse>> config) : 
-        base(logger, provider,config.GetStages()) { }
+        base(logger, provider, config.GetStages(), config.GetValves()) { }
 }

@@ -92,6 +92,24 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
         => _defaultPipeConfiguration.PostExecutionStages.Add(stage);
 
     /// <inheritdoc/>
+    /// <exception cref="ArgumentException">The type is not an <c>IValve&lt;TRequest, TResponse&gt;</c>, or is an open generic type that doesn't take exactly (TRequest, TResponse).</exception>
+    public IConduitConfigurationBuilder AddValve(Type valve)
+    {
+        var implementsValve = valve.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IValve<,>));
+        var closesOverPipe = !valve.IsGenericTypeDefinition || valve.GetGenericArguments().Length == 2;
+        if (!implementsValve || !closesOverPipe)
+            throw new ArgumentException(
+                $"{valve.Name} is not a valve Conduit can apply: it must implement IValve<TRequest, TResponse> and, " +
+                "if it is an open generic type, take exactly two type parameters (TRequest, TResponse).", nameof(valve));
+
+        _defaultPipeConfiguration.Valves.Add(valve);
+        AddDescriptor(ValveDescriptor(valve));
+        return this;
+    }
+
+    private static ServiceDescriptor ValveDescriptor(Type valve) => new(valve, valve, ServiceLifetime.Transient);
+
+    /// <inheritdoc/>
     public IConduitConfigurationBuilder RegisterHandler<TRequest, TResponse, THandler>(Action<IHandlerRegistrationOptions>? configure = null)
         where TRequest : class, IRequest<TResponse>
         where TResponse : class
@@ -148,6 +166,7 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
         var pipeDef = builder.GetDescriptor();
 
         AddDescriptors(pipeDef.Stages.Select(s => s.Descriptor).ToArray());
+        AddDescriptors(pipeDef.Valves.Select(ValveDescriptor).ToArray());
 
         var pipeServiceDescriptor = GetConfiguredPipeDescriptor<TRequest, TResponse>();
         _descriptors.Add(pipeServiceDescriptor);

@@ -26,7 +26,11 @@ public class PipeFactory(
         if (config is null) throw new PipeNotFoundException();
 
         var stages = BuildStages(config, typeof(TRequest), typeof(TResponse));
-        var pipe = new BuildablePipe<TRequest, TResponse>(logger, serviceProvider, stages);
+        var valves = StageMaterializer.MaterializeValves(
+                serviceProvider.GetRequiredService<DefaultPipeConfiguration>().Valves, typeof(TRequest), typeof(TResponse))
+            .Concat(config.Valves)
+            .ToArray();
+        var pipe = new BuildablePipe<TRequest, TResponse>(logger, serviceProvider, stages, valves);
         return pipe;
     }
 

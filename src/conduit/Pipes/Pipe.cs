@@ -8,9 +8,13 @@ using conduit.Pipes.Stages;
 namespace conduit.Pipes;
 
 /// <inheritdoc/>
+/// <param name="logger">The logger to use for this pipe.</param>
+/// <param name="provider">The service provider used to resolve stages, valves and exception handlers.</param>
+/// <param name="valves">The closed valve types that wrap the handler stage, outermost first (ADR-0026).</param>
 public abstract class Pipe<TRequest, TResponse>(
     ILog logger,
-    IServiceProvider provider) : IPipe<TRequest, TResponse> 
+    IServiceProvider provider,
+    Type[]? valves = null) : IPipe<TRequest, TResponse> 
     where TRequest : class, IRequest<TResponse> 
     where TResponse : class
 {
@@ -58,6 +62,8 @@ public abstract class Pipe<TRequest, TResponse>(
         if (stage == null)
             throw new StageNotFoundException($"Could not resolve stage of type {stageName}");
 
+        var stageValves = stage is IRequestHandler ? ResolveValves() : [];
+
         logger.Debug($"[{instanceId}] {stageType.GetGenericName()} :: Executing stage {stageName}");
 
         stageTimer?.Stop();
@@ -66,20 +72,9 @@ public abstract class Pipe<TRequest, TResponse>(
 
         try
         {
-            var stageResponse = stage is IResponseAwarePipeStage<TRequest, TResponse> responseAware
-                ? await responseAware.ExecuteAsync(instanceId, request, currentResponse, cancellationToken)
-                : await stage.ExecuteAsync(instanceId, request, cancellationToken);
-
-            if (!stageResponse.IsSuccessful)
-            {
-                // A returned exception is treated exactly like a thrown one: rethrow it (stack trace kept) so
-                // the catch blocks below apply cancellation, passthrough and exception-handler rules once.
-                if (stageResponse.ValidationErrors.Length == 0 && stageResponse.Exception is not null)
-                    ExceptionDispatchInfo.Capture(stageResponse.Exception).Throw();
-
-                HandleUnsuccessfulResult(request, stageResponse);
-            }
-            response ??= stageResponse.Result;
+            response = stageValves.Length == 0
+                ? Unwrap(request, await InvokeStage(stage, instanceId, request, currentResponse, cancellationToken))
+                : await FlowThroughValves(stageValves, stage, instanceId, request, currentResponse, cancellationToken);
 
             stageTimer?.Stop();
             if (withMetrics)
@@ -112,6 +107,60 @@ public abstract class Pipe<TRequest, TResponse>(
         }
 
         return (response, metric, false);
+    }
+
+    private IValve<TRequest, TResponse>[] ResolveValves()
+        => (valves ?? []).Select(type => (IValve<TRequest, TResponse>?)provider.GetService(type)
+                ?? throw new StageNotFoundException($"Could not resolve valve of type {type.GetGenericName()}"))
+            .ToArray();
+
+    /// <summary>
+    /// Runs the handler stage inside its valves, outermost first. A valve that passes <c>default</c> as the token
+    /// gives everything downstream the push's token.
+    /// </summary>
+    private async Task<TResponse?> FlowThroughValves(
+        IValve<TRequest, TResponse>[] stageValves,
+        IPipeStage<TRequest, TResponse> stage,
+        Guid instanceId,
+        TRequest request,
+        TResponse? currentResponse,
+        CancellationToken cancellationToken)
+    {
+        Downstream<TResponse> downstream = async token =>
+            Unwrap(request, await InvokeStage(stage, instanceId, request, currentResponse, Effective(token)))!;
+
+        for (var i = stageValves.Length - 1; i >= 0; i--)
+        {
+            var valve = stageValves[i];
+            var inner = downstream;
+            downstream = token => valve.ExecuteAsync(request, inner, Effective(token));
+        }
+
+        return await downstream(cancellationToken);
+
+        CancellationToken Effective(CancellationToken token) => token == default ? cancellationToken : token;
+    }
+
+    private static Task<StageResult<TRequest, TResponse>> InvokeStage(
+        IPipeStage<TRequest, TResponse> stage, Guid instanceId, TRequest request, TResponse? currentResponse, CancellationToken cancellationToken)
+        => stage is IResponseAwarePipeStage<TRequest, TResponse> responseAware
+            ? responseAware.ExecuteAsync(instanceId, request, currentResponse, cancellationToken)
+            : stage.ExecuteAsync(instanceId, request, cancellationToken);
+
+    /// <summary>
+    /// The stage's response, or a throw if the stage was unsuccessful. A returned exception is treated exactly like a
+    /// thrown one: rethrown (stack trace kept) so the caller's catch blocks apply cancellation, passthrough and
+    /// exception-handler rules once.
+    /// </summary>
+    private TResponse? Unwrap(TRequest request, StageResult<TRequest, TResponse> stageResponse)
+    {
+        if (stageResponse.IsSuccessful) return stageResponse.Result;
+
+        if (stageResponse.ValidationErrors.Length == 0 && stageResponse.Exception is not null)
+            ExceptionDispatchInfo.Capture(stageResponse.Exception).Throw();
+
+        HandleUnsuccessfulResult(request, stageResponse);
+        return null; // unreachable: HandleUnsuccessfulResult always throws
     }
 
     private void HandleUnsuccessfulResult(TRequest request, StageResult<TRequest, TResponse> stageResponse)
