@@ -1,3 +1,4 @@
+using conduit.Exceptions;
 using conduit.Exceptions.Handling;
 using conduit.logging;
 using conduit.Pipes;
@@ -186,6 +187,40 @@ public class ValveTests
     {
         public Task<FlowResponse?> ExecuteAsync(FlowRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
             => Task.FromResult<FlowResponse?>(null);
+    }
+
+    public class CancellationObservingHandler(ILog logger) : RequestHandler<CancellableRequest, FlowResponse>(logger)
+    {
+        public override Task<FlowResponse> HandleAsync(CancellableRequest request, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(new FlowResponse { Value = "handled" });
+        }
+    }
+
+    public class CancellableRequest : IRequest<FlowResponse>;
+
+    public class SelfCancellingOpenValve<TRequest, TResponse> : IValve<TRequest, TResponse>
+        where TRequest : CancellableRequest, IRequest<TResponse>
+        where TResponse : class
+    {
+        public Task<TResponse?> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken)
+        {
+            using var timeout = new CancellationTokenSource();
+            timeout.Cancel();
+            return downstream(timeout.Token);
+        }
+    }
+
+    public class AuditedVoidRequest : IRequest, IAudited;
+
+    public class AuditedVoidHandler(ILog logger, Trace trace) : RequestHandler<AuditedVoidRequest>(logger)
+    {
+        public override Task HandleAsync(AuditedVoidRequest request, CancellationToken cancellationToken = default)
+        {
+            trace.Steps.Add("void-handler");
+            return Task.CompletedTask;
+        }
     }
 
     private static (IConduit Conduit, Trace Trace) Build(Action<IConduitConfigurationBuilder> configure)
@@ -418,6 +453,88 @@ public class ValveTests
 
         // Assert: no response is like a handler's indeterminate result, so post stages see none either.
         Assert.Null(response);
+        Assert.Equal(["post:"], trace.Steps);
+    }
+
+    [Fact]
+    public async Task PushAsync_Should_Wrap_The_Cancellation_Of_A_Token_A_Valve_Cancels_Itself()
+    {
+        // Arrange: only the push's own token passes through unwrapped (ADR-0018); a valve's timeout fails the handler step.
+        var (conduit, _) = Build(c => c
+            .AddValve(typeof(SelfCancellingOpenValve<,>))
+            .RegisterHandler<CancellableRequest, FlowResponse, CancellationObservingHandler>());
+
+        // Act
+        var act = () => conduit.PushAsync(new CancellableRequest());
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<StageFailedException>(act);
+        Assert.IsAssignableFrom<OperationCanceledException>(exception.InnerException);
+    }
+
+    [Fact]
+    public async Task PushAsync_Should_Wrap_The_Handler_Of_A_Void_Request()
+    {
+        // Arrange
+        var (conduit, trace) = Build(c => c
+            .AddValve(typeof(AuditValve<,>))
+            .RegisterHandler<AuditedVoidRequest, Unit, AuditedVoidHandler>());
+
+        // Act
+        var response = await conduit.PushAsync(new AuditedVoidRequest());
+
+        // Assert
+        Assert.Equal(Unit.Value, response);
+        Assert.Equal(["audit:AuditedVoidRequest", "void-handler"], trace.Steps);
+    }
+
+    [Fact]
+    public async Task PushAsync_Should_Give_A_Response_Aware_Post_Stage_The_Response_A_Valve_Replaces()
+    {
+        // Arrange
+        var (conduit, trace) = Build(c => c
+            .AddValve(typeof(ReplacingValve))
+            .RegisterPipe<FlowRequest, FlowResponse>(p =>
+            {
+                p.AddHandler<FlowHandler>();
+                p.AddStage<PostStage>();
+            }));
+
+        // Act
+        await conduit.PushAsync(new FlowRequest());
+
+        // Assert
+        Assert.Equal(["handler", "post:handled+replaced"], trace.Steps);
+    }
+
+    [Fact]
+    public async Task PushAsync_Should_Apply_A_Global_Open_Valve_To_A_RegisterPipe_Pipe()
+    {
+        // Arrange
+        var (conduit, trace) = Build(c => c
+            .AddValve(typeof(AuditValve<,>))
+            .RegisterPipe<AuditedRequest, FlowResponse>(p => p.AddHandler<AuditedHandler>()));
+
+        // Act
+        var response = await conduit.PushAsync(new AuditedRequest());
+
+        // Assert
+        Assert.Equal("audited", response!.Value);
+        Assert.Equal(["audit:AuditedRequest"], trace.Steps);
+    }
+
+    [Fact]
+    public async Task PushAsync_Should_Run_No_Valves_In_A_RegisterPipe_Pipe_Without_A_Handler_Stage()
+    {
+        // Arrange
+        var (conduit, trace) = Build(c => c
+            .AddValve(typeof(TracingValve))
+            .RegisterPipe<FlowRequest, FlowResponse>(p => p.AddStage<PostStage>()));
+
+        // Act
+        await conduit.PushAsync(new FlowRequest());
+
+        // Assert
         Assert.Equal(["post:"], trace.Steps);
     }
 }
