@@ -8,8 +8,11 @@ namespace conduit.Pipes;
 /// <param name="cancellationToken">
 /// The token for everything downstream. Pass <c>default</c> to keep the push's token.
 /// </param>
-/// <returns>The response produced downstream.</returns>
-public delegate Task<TResponse> Downstream<TResponse>(CancellationToken cancellationToken = default);
+/// <returns>
+/// The response produced downstream, or null if there is none, as for a handler stage with an indeterminate result.
+/// Each call runs everything downstream again, including the handler.
+/// </returns>
+public delegate Task<TResponse?> Downstream<TResponse>(CancellationToken cancellationToken = default);
 
 /// <summary>
 /// Wraps a pipe's handler, onion-style: code before and after the handler, reading or replacing its response,
@@ -28,6 +31,9 @@ public interface IValve<TRequest, TResponse>
     /// <param name="request">The request being pushed.</param>
     /// <param name="downstream">The rest of the handler step: the next valve inward, or the handler.</param>
     /// <param name="cancellationToken">The token this valve was given.</param>
-    /// <returns>The response for the handler step.</returns>
-    Task<TResponse> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken);
+    /// <returns>
+    /// The response for the handler step, or null for none: like a handler's indeterminate result, it doesn't
+    /// replace a response an earlier stage produced (ADR-0005).
+    /// </returns>
+    Task<TResponse?> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken);
 }

@@ -127,7 +127,7 @@ public abstract class Pipe<TRequest, TResponse>(
         CancellationToken cancellationToken)
     {
         Downstream<TResponse> downstream = async token =>
-            Unwrap(request, await InvokeStage(stage, instanceId, request, currentResponse, Effective(token)))!;
+            Unwrap(request, await InvokeStage(stage, instanceId, request, currentResponse, Effective(token)));
 
         for (var i = stageValves.Length - 1; i >= 0; i--)
         {

@@ -36,7 +36,7 @@ public class ValveTests
 
     public class TracingValve(Trace trace) : IValve<FlowRequest, FlowResponse>
     {
-        public async Task<FlowResponse> ExecuteAsync(FlowRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
+        public async Task<FlowResponse?> ExecuteAsync(FlowRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
         {
             trace.Steps.Add("before");
             var response = await downstream();
@@ -47,19 +47,19 @@ public class ValveTests
 
     public class ReplacingValve : IValve<FlowRequest, FlowResponse>
     {
-        public async Task<FlowResponse> ExecuteAsync(FlowRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
+        public async Task<FlowResponse?> ExecuteAsync(FlowRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
         {
             var response = await downstream();
-            return new FlowResponse { Value = response.Value + "+replaced" };
+            return new FlowResponse { Value = response?.Value + "+replaced" };
         }
     }
 
     public class ClosedValve(Trace trace) : IValve<FlowRequest, FlowResponse>
     {
-        public Task<FlowResponse> ExecuteAsync(FlowRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
+        public Task<FlowResponse?> ExecuteAsync(FlowRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
         {
             trace.Steps.Add("closed");
-            return Task.FromResult(new FlowResponse { Value = "cached" });
+            return Task.FromResult<FlowResponse?>(new FlowResponse { Value = "cached" });
         }
     }
 
@@ -75,7 +75,7 @@ public class ValveTests
 
     public class NamedValve<TName>(Trace trace) : IValve<FlowRequest, FlowResponse>
     {
-        public async Task<FlowResponse> ExecuteAsync(FlowRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
+        public async Task<FlowResponse?> ExecuteAsync(FlowRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
         {
             trace.Steps.Add($"{typeof(TName).Name}:in");
             var response = await downstream();
@@ -101,7 +101,7 @@ public class ValveTests
         where TRequest : class, IRequest<TResponse>, IAudited
         where TResponse : class
     {
-        public Task<TResponse> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken)
+        public Task<TResponse?> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken)
         {
             trace.Steps.Add($"audit:{typeof(TRequest).Name}");
             return downstream();
@@ -110,7 +110,7 @@ public class ValveTests
 
     public class AuditedOnlyValve(Trace trace) : IValve<AuditedRequest, FlowResponse>
     {
-        public Task<FlowResponse> ExecuteAsync(AuditedRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
+        public Task<FlowResponse?> ExecuteAsync(AuditedRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
         {
             trace.Steps.Add("audited-only");
             return downstream();
@@ -119,7 +119,7 @@ public class ValveTests
 
     public class ThrowingValve : IValve<FlowRequest, FlowResponse>
     {
-        public Task<FlowResponse> ExecuteAsync(FlowRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
+        public Task<FlowResponse?> ExecuteAsync(FlowRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
             => throw new InvalidOperationException("valve boom");
     }
 
@@ -137,7 +137,7 @@ public class ValveTests
 
     public class TimeoutValve(Trace trace) : IValve<FlowRequest, FlowResponse>
     {
-        public async Task<FlowResponse> ExecuteAsync(FlowRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
+        public async Task<FlowResponse?> ExecuteAsync(FlowRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             trace.ValveToken = timeout.Token;
@@ -149,7 +149,7 @@ public class ValveTests
         where TRequest : class, IRequest<TResponse>
         where TResponse : class
     {
-        public Task<TResponse> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken)
+        public Task<TResponse?> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken)
             => downstream();
     }
 
@@ -157,8 +157,35 @@ public class ValveTests
         where TRequest : class, IRequest<TResponse>
         where TResponse : class
     {
-        public Task<TResponse> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken)
+        public Task<TResponse?> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken)
             => downstream();
+    }
+
+    public class NoResponseRequest : IRequest<FlowResponse>;
+
+    public class NoResponseHandler(ILog logger, Trace trace) : RequestHandler<NoResponseRequest, FlowResponse>(logger)
+    {
+        public override Task<FlowResponse> HandleAsync(NoResponseRequest request, CancellationToken cancellationToken = default)
+        {
+            trace.Steps.Add("handler");
+            return Task.FromResult<FlowResponse>(null!);
+        }
+    }
+
+    public class NullCheckingValve(Trace trace) : IValve<NoResponseRequest, FlowResponse>
+    {
+        public async Task<FlowResponse?> ExecuteAsync(NoResponseRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
+        {
+            var response = await downstream();
+            trace.Steps.Add(response is null ? "valve:none" : $"valve:{response.Value}");
+            return response;
+        }
+    }
+
+    public class EmptyClosedValve : IValve<FlowRequest, FlowResponse>
+    {
+        public Task<FlowResponse?> ExecuteAsync(FlowRequest request, Downstream<FlowResponse> downstream, CancellationToken cancellationToken)
+            => Task.FromResult<FlowResponse?>(null);
     }
 
     private static (IConduit Conduit, Trace Trace) Build(Action<IConduitConfigurationBuilder> configure)
@@ -356,5 +383,41 @@ public class ValveTests
         // Assert: Conduit's transient registration doesn't replace the caller's, and isn't added twice.
         Assert.Same(provider.GetRequiredService<TracingValve>(), provider.GetRequiredService<TracingValve>());
         Assert.Single(services, d => d.ServiceType == typeof(TracingValve));
+    }
+
+    [Fact]
+    public async Task PushAsync_Should_Give_A_Valve_No_Response_When_The_Handler_Produces_None()
+    {
+        // Arrange
+        var (conduit, trace) = Build(c => c
+            .AddValve(typeof(NullCheckingValve))
+            .RegisterHandler<NoResponseRequest, FlowResponse, NoResponseHandler>());
+
+        // Act
+        var response = await conduit.PushAsync(new NoResponseRequest());
+
+        // Assert
+        Assert.Null(response);
+        Assert.Equal(["handler", "valve:none"], trace.Steps);
+    }
+
+    [Fact]
+    public async Task PushAsync_Should_Leave_The_Response_Empty_When_A_Valve_Skips_The_Handler_And_Returns_None()
+    {
+        // Arrange
+        var (conduit, trace) = Build(c => c
+            .AddValve(typeof(EmptyClosedValve))
+            .RegisterPipe<FlowRequest, FlowResponse>(p =>
+            {
+                p.AddHandler<FlowHandler>();
+                p.AddStage<PostStage>();
+            }));
+
+        // Act
+        var response = await conduit.PushAsync(new FlowRequest());
+
+        // Assert: no response is like a handler's indeterminate result, so post stages see none either.
+        Assert.Null(response);
+        Assert.Equal(["post:"], trace.Steps);
     }
 }

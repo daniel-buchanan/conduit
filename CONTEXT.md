@@ -24,7 +24,7 @@ A `Stage` that also receives the current response: null before any stage has pro
 _Avoid_: Post-processor (MediatR's term; a response-aware stage can sit anywhere in the `Pipe`).
 
 **Valve / Downstream**:
-A wrapper around a `Pipe`'s `Handler`, onion-style (`IValve<TRequest,TResponse>`). It receives `Downstream<TResponse>`, the rest of the handler step: the next valve inward, or the `Handler`. It may run code before and after calling it, replace the response, not call it (which skips the `Handler` without throwing), or pass a different `CancellationToken` to it. Valves wrap only the `Handler`; pre- and post-execution `Stage`s stay flat outside them ([ADR-0026](docs/adr/0026-valves-wrap-the-handler-and-stages-stay-flat.md)). Conduit's equivalent of MediatR's `IPipelineBehavior` (`RequestHandlerDelegate` → `Downstream`).
+A wrapper around a `Pipe`'s `Handler`, onion-style (`IValve<TRequest,TResponse>`). It receives `Downstream<TResponse>`, the rest of the handler step: the next valve inward, or the `Handler`. It may run code before and after calling it, replace the response, not call it (which skips the `Handler` without throwing), or pass a different `CancellationToken` to it. Either side may produce no response (null), which replaces nothing. Valves wrap only the `Handler`; pre- and post-execution `Stage`s stay flat outside them ([ADR-0026](docs/adr/0026-valves-wrap-the-handler-and-stages-stay-flat.md)). Conduit's equivalent of MediatR's `IPipelineBehavior` (`RequestHandlerDelegate` → `Downstream`).
 _Avoid_: Pipeline behavior, behavior, middleware (MediatR and ASP.NET terms).
 
 **Handler**:
