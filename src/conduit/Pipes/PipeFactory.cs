@@ -25,9 +25,9 @@ public class PipeFactory(
         var config = pipeConfigurationRegistry.Get<TRequest, TResponse>();
         if (config is null) throw new PipeNotFoundException();
 
-        var stages = BuildStages(config, typeof(TRequest), typeof(TResponse));
-        var valves = StageMaterializer.MaterializeValves(
-                serviceProvider.GetRequiredService<DefaultPipeConfiguration>().Valves, typeof(TRequest), typeof(TResponse))
+        var defaults = serviceProvider.GetRequiredService<DefaultPipeConfiguration>();
+        var stages = BuildStages(defaults, config, typeof(TRequest), typeof(TResponse));
+        var valves = StageMaterializer.MaterializeValves(defaults.Valves, typeof(TRequest), typeof(TResponse))
             .Concat(config.Valves)
             .ToArray();
         var pipe = new BuildablePipe<TRequest, TResponse>(logger, serviceProvider, stages, valves);
@@ -39,10 +39,8 @@ public class PipeFactory(
     /// between the globally registered default pre- and post-execution stages, filtered and closed by
     /// <see cref="StageMaterializer.MaterializeAll"/>.
     /// </summary>
-    private Type[] BuildStages(PipeDescriptor config, Type requestType, Type responseType)
+    private static Type[] BuildStages(DefaultPipeConfiguration defaults, PipeDescriptor config, Type requestType, Type responseType)
     {
-        var defaults = serviceProvider.GetRequiredService<DefaultPipeConfiguration>();
-
         var preStages = StageMaterializer.MaterializeAll(defaults.PreExecutionStages, config.ExcludeValidation, requestType, responseType);
         var explicitStages = config.Stages.Select(s => s.InterfaceType);
         var postStages = StageMaterializer.MaterializeAll(defaults.PostExecutionStages, config.ExcludeValidation, requestType, responseType);
