@@ -37,7 +37,7 @@ public interface IConduitConfigurationBuilder
     void AddDefaultPostExecutionStage(Type stage);
 
     /// <summary>
-    /// Adds a valve that wraps the handler of every pipe it fits, and registers it in the container as transient.
+    /// Adds a valve that wraps the handler of every pipe it fits, and registers it in the container as transient unless it is already registered.
     /// Valves run in the order added: the first is outermost. An open generic valve applies only to the pipes whose
     /// types satisfy its generic constraints; a closed valve applies only to its own request/response pair (ADR-0026).
     /// </summary>

@@ -338,4 +338,23 @@ public class ValveTests
         var exception = Assert.Throws<ArgumentException>(act);
         Assert.Contains(valve.Name, exception.Message);
     }
+
+    [Fact]
+    public void AddValve_Should_Keep_The_Lifetime_The_Caller_Already_Registered()
+    {
+        // Arrange: the caller registers the valve as a singleton before adding Conduit.
+        var services = new ServiceCollection();
+        services.AddSingleton(new Trace());
+        services.AddSingleton<TracingValve>();
+
+        // Act
+        services.AddConduit(c => c
+            .AddValve(typeof(TracingValve))
+            .RegisterPipe<FlowRequest, FlowResponse>(p => p.AddValve<TracingValve>().AddHandler<FlowHandler>()), new Mock<ILog>().Object);
+        var provider = services.BuildServiceProvider();
+
+        // Assert: Conduit's transient registration doesn't replace the caller's, and isn't added twice.
+        Assert.Same(provider.GetRequiredService<TracingValve>(), provider.GetRequiredService<TracingValve>());
+        Assert.Single(services, d => d.ServiceType == typeof(TracingValve));
+    }
 }
