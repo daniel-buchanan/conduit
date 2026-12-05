@@ -9,8 +9,12 @@ namespace conduit.Pipes;
 /// </summary>
 /// <typeparam name="TRequest">The type of the Request.</typeparam>
 /// <typeparam name="TResponse">The type of the Response</typeparam>
-public class BuildablePipe<TRequest, TResponse>(ILog logger, IServiceProvider serviceProvider, Type[] stages)
-    : Pipe<TRequest, TResponse>(logger, serviceProvider)
+/// <param name="logger">The logger to use for this pipe.</param>
+/// <param name="serviceProvider">The service provider used to resolve stages and valves.</param>
+/// <param name="stages">The closed stage types, in execution order.</param>
+/// <param name="valves">The closed valve types that wrap the handler stage, outermost first.</param>
+public class BuildablePipe<TRequest, TResponse>(ILog logger, IServiceProvider serviceProvider, Type[] stages, Type[]? valves = null)
+    : Pipe<TRequest, TResponse>(logger, serviceProvider, valves)
     where TResponse : class
     where TRequest : class, IRequest<TResponse>
 {

@@ -34,6 +34,16 @@ public interface IConduitPipeBuilder<TRequest, TResponse>
         where THandler : IRequestHandler<TRequest, TResponse>;
 
     /// <summary>
+    /// Adds a valve that wraps this pipe's handler, inside any valves added with
+    /// <c>IConduitConfigurationBuilder.AddValve</c>. Valves added here run in the order added: the first is outermost
+    /// of this pipe's own valves (ADR-0026).
+    /// </summary>
+    /// <typeparam name="TValve">The type of the valve to add.</typeparam>
+    /// <returns>The current pipe builder instance.</returns>
+    IConduitPipeBuilder<TRequest, TResponse> AddValve<TValve>()
+        where TValve : IValve<TRequest, TResponse>;
+
+    /// <summary>
     /// Excludes the current pipe from any default stage that implements <see cref="IValidationPipeStage"/>
     /// (e.g. the validation stage registered by the conduit.validation package).
     /// </summary>

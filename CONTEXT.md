@@ -16,12 +16,16 @@ The full ordered sequence of `Stage`s that a single `(TRequest, TResponse)` type
 _Avoid_: Pipeline (used interchangeably in comments, but "Pipe" is the canonical term), Handler chain.
 
 **Stage**:
-One unit of work within a `Pipe`. Stages execute as a flat, ordered sequence — each stage runs to completion before the next starts. There is no onion-style middleware chaining (a stage cannot itself decide whether to invoke "the next stage"); see [ADR-0002](docs/adr/0002-flat-sequential-stage-execution.md).
+One unit of work within a `Pipe`. Stages execute as a flat, ordered sequence — each stage runs to completion before the next starts. There is no onion-style middleware chaining (a stage cannot itself decide whether to invoke "the next stage"); see [ADR-0002](docs/adr/0002-flat-sequential-stage-execution.md). Wrapping is done by `Valve`s, around the `Handler` only.
 _Avoid_: Middleware, filter.
 
 **Response-aware stage**:
 A `Stage` that also receives the current response: null before any stage has produced one, otherwise the latest non-null response. It opts in by implementing `IResponseAwarePipeStage<TRequest,TResponse>`, usually by deriving from `ResponseAwarePipeStage<TRequest,TResponse>`. It is how a post-execution stage reads the `Handler`'s response, as MediatR's `IRequestPostProcessor` does ([ADR-0025](docs/adr/0025-response-aware-stages-opt-in-through-a-separate-interface.md)).
 _Avoid_: Post-processor (MediatR's term; a response-aware stage can sit anywhere in the `Pipe`).
+
+**Valve / Downstream**:
+A wrapper around a `Pipe`'s `Handler`, onion-style (`IValve<TRequest,TResponse>`). It receives `Downstream<TResponse>`, the rest of the handler step: the next valve inward, or the `Handler`. It may run code before and after calling it, replace the response, not call it (which skips the `Handler` without throwing), or pass a different `CancellationToken` to it. Either side may produce no response (null), which replaces nothing. Valves wrap only the `Handler`; pre- and post-execution `Stage`s stay flat outside them ([ADR-0026](docs/adr/0026-valves-wrap-the-handler-and-stages-stay-flat.md)). Conduit's equivalent of MediatR's `IPipelineBehavior` (`RequestHandlerDelegate` → `Downstream`).
+_Avoid_: Pipeline behavior, behavior, middleware (MediatR and ASP.NET terms).
 
 **Handler**:
 The stage that contains the request's actual business logic (`IRequestHandler<TRequest,TResponse>`/`RequestHandler<TRequest,TResponse>`). A Handler *is* a Stage — it implements `IPipeStage` directly rather than being wrapped by a separate adapter stage.
@@ -72,7 +76,7 @@ The default pre-execution `Stage` that resolves and runs the registered `ModelVa
 
 **RequestExceptionHandler / RequestExceptionAction**:
 Per-`(TRequest, TException)` interception points for exceptions thrown specifically by a `Pipe`'s `Handler` stage (`IRequestExceptionHandler<TRequest,TResponse,TException>`/`IRequestExceptionAction<TRequest,TException>`), named to mirror MediatR's equivalents directly. An `Action` observes/reacts and always lets the exception continue; a `Handler` may call `ExceptionHandlerState<TResponse>.SetHandled(response)` to supply a response instead, which short-circuits the rest of the `Pipe`. Handlers run first; actions run only if no handler handled the exception, unless `RunExceptionActionsForAllExceptions()` is configured (ADR-0022). Multiple registrations run in ascending `Order`; matching walks the exception's real inheritance chain.
-_Avoid_: Middleware, pipeline behavior — these intercept exceptions per-type, they do not wrap-and-call-next.
+_Avoid_: Middleware, pipeline behavior — these intercept exceptions per-type, they do not wrap-and-call-next (that is a `Valve`).
 
 **StageExceptionHandler / StageExceptionAction**:
 The same mechanism as `RequestExceptionHandler`/`RequestExceptionAction`, scoped instead to exceptions thrown by any `Stage` other than the `Handler` (pre-execution, post-execution, including framework stages like `ValidationStage<,>`). Kept as a separate interface pair rather than one shared interface so a consumer chooses "Handler failure" vs. "any other stage failure" at the type level, not inside a handler body.
