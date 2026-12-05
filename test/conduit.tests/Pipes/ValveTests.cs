@@ -153,6 +153,14 @@ public class ValveTests
             => downstream();
     }
 
+    public class SwappedValve<TResponse, TRequest> : IValve<TRequest, TResponse>
+        where TRequest : class, IRequest<TResponse>
+        where TResponse : class
+    {
+        public Task<TResponse> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken)
+            => downstream();
+    }
+
     private static (IConduit Conduit, Trace Trace) Build(Action<IConduitConfigurationBuilder> configure)
     {
         var services = new ServiceCollection();
@@ -316,6 +324,7 @@ public class ValveTests
 
     [Theory]
     [InlineData(typeof(HandlerAwareValve<,,>))]
+    [InlineData(typeof(SwappedValve<,>))]
     [InlineData(typeof(Trace))]
     public void AddValve_Should_Reject_A_Type_That_Is_Not_A_Valve_Over_TRequest_And_TResponse(Type valve)
     {

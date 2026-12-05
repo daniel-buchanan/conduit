@@ -45,7 +45,7 @@ public interface IConduitConfigurationBuilder
     /// <returns>The current configuration builder instance.</returns>
     /// <exception cref="ArgumentException">
     /// The type is not an <c>IValve&lt;TRequest, TResponse&gt;</c>, or is an open generic type that doesn't take
-    /// exactly (TRequest, TResponse).
+    /// exactly (TRequest, TResponse), in that order.
     /// </exception>
     IConduitConfigurationBuilder AddValve(Type valve);
 

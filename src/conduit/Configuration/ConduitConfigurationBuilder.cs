@@ -92,15 +92,16 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
         => _defaultPipeConfiguration.PostExecutionStages.Add(stage);
 
     /// <inheritdoc/>
-    /// <exception cref="ArgumentException">The type is not an <c>IValve&lt;TRequest, TResponse&gt;</c>, or is an open generic type that doesn't take exactly (TRequest, TResponse).</exception>
     public IConduitConfigurationBuilder AddValve(Type valve)
     {
-        var implementsValve = valve.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IValve<,>));
-        var closesOverPipe = !valve.IsGenericTypeDefinition || valve.GetGenericArguments().Length == 2;
-        if (!implementsValve || !closesOverPipe)
+        // An open valve is closed positionally, so its own parameters must be IValve's (TRequest, TResponse), in order.
+        var fits = valve.GetInterfaces().Any(i =>
+            i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IValve<,>) &&
+            (!valve.IsGenericTypeDefinition || i.GetGenericArguments().SequenceEqual(valve.GetGenericArguments())));
+        if (!fits)
             throw new ArgumentException(
                 $"{valve.Name} is not a valve Conduit can apply: it must implement IValve<TRequest, TResponse> and, " +
-                "if it is an open generic type, take exactly two type parameters (TRequest, TResponse).", nameof(valve));
+                "if it is an open generic type, take exactly two type parameters, (TRequest, TResponse) in that order.", nameof(valve));
 
         _defaultPipeConfiguration.Valves.Add(valve);
         AddDescriptor(ValveDescriptor(valve));
