@@ -74,6 +74,62 @@ Every request, typed or void, implements `IBaseRequest`.
 
 `IConduit` is transient and resolves pipes and handlers from the scope it was resolved in. Inject it into controllers or other scoped services; from a singleton (e.g. a `BackgroundService`), create a scope and resolve `IConduit` from it ([ADR-0017](docs/adr/0017-conduit-resolves-pipes-from-the-callers-scope.md)).
 
+## Valves
+
+A valve wraps a pipe's handler, onion-style: code before and after it, reading or replacing its response, skipping it, or giving it a different cancellation token. It's Conduit's equivalent of MediatR's `IPipelineBehavior`. A valve receives `Downstream<TResponse>`, the rest of the handler step, and calls it to let the request flow on.
+
+An open generic valve is closed over each pipe's request and response types, so one valve can wrap every pipe:
+
+```csharp
+public class TimingValve<TRequest, TResponse>(ILog logger) : IValve<TRequest, TResponse>
+    where TRequest : class, IRequest<TResponse>
+    where TResponse : class
+{
+    public async Task<TResponse?> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken)
+    {
+        var timer = Stopwatch.StartNew();
+        var response = await downstream(); // no token: the handler gets the push's token
+        logger.Debug($"{typeof(TRequest).Name} handled in {timer.ElapsedMilliseconds}ms");
+        return response;
+    }
+}
+```
+
+A closed valve fits one request/response pair. This one skips the handler on a cache hit by returning without calling `downstream`:
+
+```csharp
+public class GreetingCacheValve(IMemoryCache cache) : IValve<GetGreeting, GreetingResponse>
+{
+    public async Task<GreetingResponse?> ExecuteAsync(GetGreeting request, Downstream<GreetingResponse> downstream, CancellationToken cancellationToken)
+    {
+        if (cache.TryGetValue(request.Name, out GreetingResponse? cached))
+            return cached; // handler skipped
+
+        var response = await downstream();
+        if (response is not null)
+            cache.Set(request.Name, response, TimeSpan.FromMinutes(5));
+        return response;
+    }
+}
+```
+
+```csharp
+services.AddConduit(config =>
+{
+    config.AddValve(typeof(TimingValve<,>)); // every pipe it fits
+    config.RegisterPipe<GetGreeting, GreetingResponse>(pipe => pipe
+        .AddValve<GreetingCacheValve>()      // this pipe only, inside the global valves
+        .AddHandler<GetGreetingHandler>());
+
+    // A closed valve can also be added globally. It then wraps its own pair's pipe on either registration path:
+    // config.AddValve(typeof(GreetingCacheValve));
+});
+```
+
+The first valve added is the outermost. An open generic valve must take exactly `(TRequest, TResponse)`, in that order, and is skipped on pipes whose types don't satisfy its constraints. A closed valve applies only to its own request/response pair. `AddValve` registers the valve as transient unless you've already registered it.
+
+Valves wrap only the handler. Pre- and post-execution stages stay a flat sequence outside them, so post stages still run when a valve skips the handler. To skip it, return without calling `downstream`, and return null for no response. An exception thrown by a valve counts as a handler exception, so `IRequestExceptionHandler` sees it. Calling `downstream` twice runs the handler twice. See [ADR-0026](docs/adr/0026-valves-wrap-the-handler-and-stages-stay-flat.md).
+
 ## Validation
 
 The optional `conduit.validation` package adds a `ValidationStage` that runs before your handler:

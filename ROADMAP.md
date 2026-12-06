@@ -6,12 +6,6 @@ Policy: an item stays listed here until implemented. Once built, remove its entr
 
 ## Priority order
 
-### 1. Pipeline behaviors (onion-style middleware)
-
-MediatR's `IPipelineBehavior<TRequest,TResponse>` runs code both before and after the handler, can inspect the result, can short-circuit without throwing, and can swap the cancellation token for inner steps. It is MediatR's most-used extension point. Conduit's `Stage` model is flat and sequential (`BuildablePipe.PushInternalAsync`, `src/conduit/Pipes/BuildablePipe.cs`); the only short-circuits are a thrown exception (`Pipe.HandleUnsuccessfulResult`, `src/conduit/Pipes/Pipe.cs`) or an exception handler calling `SetHandled` (ADR-0016). Research §3.15.
-
-**Status**: intentional per [ADR-0002](docs/adr/0002-flat-sequential-stage-execution.md), which rejected a specific half-working `next`-delegate implementation — not a permanent rejection of wrap-before-and-after behavior in general. ADR-0002 itself notes a short-circuit mechanism should be designed explicitly if needed later. Large. Ranked first by the research because it blocks porting the most MediatR code (e.g. transaction wrapping, logging spans, result-inspecting authorization).
-
 ### 2. Notifications and publisher strategies (`INotification`/`Publish`)
 
 MediatR's one-event-to-many-handlers dispatch, with a pluggable `INotificationPublisher` strategy (sequential vs. concurrent). Conduit enforces strict 1:1 `Pipe` registration (`PipeAlreadyRegisteredException`); no multi-handler dispatch path exists, so there is no route for domain events. Research §3.11–3.12.
@@ -79,6 +73,14 @@ MediatR exposes implementation-level types publicly: `MediatR.Wrappers` request/
 MediatR 14.3+ (beyond the 12.5.0 baseline) closes an open behavior whose type parameters don't map one-to-one onto `(TRequest, TResponse)`, such as `CachingBehavior<TRequest, TResponse, TKey> where TRequest : ICacheable<TKey>`, by inferring the extra parameters from its constraints (`OpenBehaviorClosingStrategy`). Conduit's `StageMaterializer` maps type parameters by position: two means `(TRequest, TResponse)`, three means `(TRequest, TResponse, THandler)`, and anything else throws (ADR-0021).
 
 **Status**: added 2026-11-30 from the MediatR docs check ([docs/research/mediatr-feature-gap-docs-check.md](docs/research/mediatr-feature-gap-docs-check.md), item 1). Minor; build when a consumer needs it.
+
+### 14. Valve registration overloads
+
+MediatR registers behaviors through `AddBehavior` (4 overloads, generic and `Type`-based), `AddOpenBehavior` and `AddOpenBehaviors(...)`. Conduit's global builder has only `AddValve(Type)` (`src/conduit/IConduitConfigurationBuilder.cs`), which covers `AddOpenBehavior` because an open generic valve can't be a generic type argument. There is no generic `AddValve<TValve>()` for a closed global valve (the per-pipe builder has one), and no way to add several valves in one call. Research §3.15.
+
+**Status**: added 2026-12-06 from the review of the valves PR. Small. Convenience only: `AddValve(typeof(TValve))` does the same job.
+
+**Related**: `AddValve` returns `IConduitConfigurationBuilder` so it chains, but its neighbours `AddDefaultPreExecutionStage` and `AddDefaultPostExecutionStage` return `void`. Make the default-stage methods return the builder too, in the same change that adds these overloads. It's a breaking change for any custom `IConduitConfigurationBuilder` implementation (ADR-0007).
 
 ## Not gaps (parity already exists)
 

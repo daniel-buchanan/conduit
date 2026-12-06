@@ -5,6 +5,7 @@ using conduit.Helpers;
 using conduit.Pipes;
 using conduit.Pipes.Stages;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace conduit.Configuration;
 
@@ -15,6 +16,7 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
 {
     private readonly DefaultPipeConfiguration _defaultPipeConfiguration = new();
     private readonly List<ServiceDescriptor> _descriptors = new();
+    private readonly List<Type> _valves = new();
     private readonly PipeConfigurationRegistry _pipeConfigurationRegistry = new();
 
     /// <summary>
@@ -50,6 +52,8 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
     public void Build(IServiceCollection services)
     {
         services.AddRange(_descriptors.ToArray());
+        // TryAdd: keep a lifetime the caller already chose for a valve, and register a valve used twice once.
+        services.TryAdd(_valves.Select(valve => new ServiceDescriptor(valve, valve, ServiceLifetime.Transient)));
         services.AddSingleton(_defaultPipeConfiguration);
 
         _pipeConfigurationRegistry.Lock();
@@ -90,6 +94,23 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
     /// <param name="stage">The type of the post-execution stage.</param>
     public void AddDefaultPostExecutionStage(Type stage)
         => _defaultPipeConfiguration.PostExecutionStages.Add(stage);
+
+    /// <inheritdoc/>
+    public IConduitConfigurationBuilder AddValve(Type valve)
+    {
+        // An open valve is closed positionally, so its own parameters must be IValve's (TRequest, TResponse), in order.
+        var fits = valve.GetInterfaces().Any(i =>
+            i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IValve<,>) &&
+            (!valve.IsGenericTypeDefinition || i.GetGenericArguments().SequenceEqual(valve.GetGenericArguments())));
+        if (!fits)
+            throw new ArgumentException(
+                $"{valve.Name} is not a valve Conduit can apply: it must implement IValve<TRequest, TResponse> and, " +
+                "if it is an open generic type, take exactly two type parameters, (TRequest, TResponse) in that order.", nameof(valve));
+
+        _defaultPipeConfiguration.Valves.Add(valve);
+        _valves.Add(valve);
+        return this;
+    }
 
     /// <inheritdoc/>
     public IConduitConfigurationBuilder RegisterHandler<TRequest, TResponse, THandler>(Action<IHandlerRegistrationOptions>? configure = null)
@@ -148,6 +169,7 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
         var pipeDef = builder.GetDescriptor();
 
         AddDescriptors(pipeDef.Stages.Select(s => s.Descriptor).ToArray());
+        _valves.AddRange(pipeDef.Valves);
 
         var pipeServiceDescriptor = GetConfiguredPipeDescriptor<TRequest, TResponse>();
         _descriptors.Add(pipeServiceDescriptor);

@@ -40,6 +40,14 @@ public class ConduitPipeBuilder<TRequest, TResponse>
         where TStage : IPipeStage<TRequest, TResponse> 
         => AddStage(typeof(TStage));
 
+    /// <inheritdoc />
+    public IConduitPipeBuilder<TRequest, TResponse> AddValve<TValve>()
+        where TValve : IValve<TRequest, TResponse>
+    {
+        _descriptor.Valves.Add(typeof(TValve));
+        return this;
+    }
+
     /// <summary>
     /// Get the descriptor for this builder.
     /// </summary>

@@ -34,6 +34,11 @@ public class PipeDescriptor(Type request, Type response)
     public List<StageDescriptor> Stages { get; } = new();
 
     /// <summary>
+    /// Gets the closed valve types that wrap this pipe's handler, inside the global valves, outermost first (ADR-0026).
+    /// </summary>
+    public List<Type> Valves { get; } = new();
+
+    /// <summary>
     /// Whether this pipe is excluded from Model Validation.
     /// </summary>
     public bool ExcludeValidation { get; private set; } = false;

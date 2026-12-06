@@ -19,6 +19,11 @@ public class DefaultPipeConfiguration
     public List<Type> PostExecutionStages { get; } = new();
 
     /// <summary>
+    /// Gets the list of valves that wrap the handler of every pipe they fit, outermost first (ADR-0026).
+    /// </summary>
+    public List<Type> Valves { get; } = new();
+
+    /// <summary>
     /// Whether exception actions run for every caught exception, before the exception handlers. When false (the
     /// default), they run after the handlers, and only if none handled the exception (ADR-0022).
     /// </summary>
@@ -52,6 +57,13 @@ public sealed class DefaultPipeConfiguration<TRequest, TResponse, THandler>(Defa
         all.AddRange(Materialize(configuration.PostExecutionStages));
         return all.ToArray();
     }
+
+    /// <summary>
+    /// Gets the valves that wrap this pipe's handler, closed over its types, outermost first.
+    /// </summary>
+    /// <returns>An array of closed valve types.</returns>
+    public Type[] GetValves()
+        => StageMaterializer.MaterializeValves(configuration.Valves, typeof(TRequest), typeof(TResponse)).ToArray();
 
     private IEnumerable<Type> Materialize(IEnumerable<Type> stageTypes)
         => StageMaterializer.MaterializeAll(stageTypes, excludeValidation, typeof(TRequest), typeof(TResponse), typeof(THandler));
