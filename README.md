@@ -76,7 +76,9 @@ Every request, typed or void, implements `IBaseRequest`.
 
 ## Valves
 
-A valve wraps a pipe's handler, onion-style: code before and after it, reading or replacing its response, skipping it, or giving it a different cancellation token. It's Conduit's equivalent of MediatR's `IPipelineBehavior`. A valve receives `Downstream<TResponse>`, the rest of the handler step, and calls it to let the request flow on:
+A valve wraps a pipe's handler, onion-style: code before and after it, reading or replacing its response, skipping it, or giving it a different cancellation token. It's Conduit's equivalent of MediatR's `IPipelineBehavior`. A valve receives `Downstream<TResponse>`, the rest of the handler step, and calls it to let the request flow on.
+
+An open generic valve is closed over each pipe's request and response types, so one valve can wrap every pipe:
 
 ```csharp
 public class TimingValve<TRequest, TResponse>(ILog logger) : IValve<TRequest, TResponse>
@@ -118,6 +120,9 @@ services.AddConduit(config =>
     config.RegisterPipe<GetGreeting, GreetingResponse>(pipe => pipe
         .AddValve<GreetingCacheValve>()      // this pipe only, inside the global valves
         .AddHandler<GetGreetingHandler>());
+
+    // A closed valve can also be added globally. It then wraps its own pair's pipe on either registration path:
+    // config.AddValve(typeof(GreetingCacheValve));
 });
 ```
 
