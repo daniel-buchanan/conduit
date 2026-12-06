@@ -74,6 +74,14 @@ MediatR 14.3+ (beyond the 12.5.0 baseline) closes an open behavior whose type pa
 
 **Status**: added 2026-11-30 from the MediatR docs check ([docs/research/mediatr-feature-gap-docs-check.md](docs/research/mediatr-feature-gap-docs-check.md), item 1). Minor; build when a consumer needs it.
 
+### 14. Valve registration overloads
+
+MediatR registers behaviors through `AddBehavior` (4 overloads, generic and `Type`-based), `AddOpenBehavior` and `AddOpenBehaviors(...)`. Conduit's global builder has only `AddValve(Type)` (`src/conduit/IConduitConfigurationBuilder.cs`), which covers `AddOpenBehavior` because an open generic valve can't be a generic type argument. There is no generic `AddValve<TValve>()` for a closed global valve (the per-pipe builder has one), and no way to add several valves in one call. Research §3.15.
+
+**Status**: added 2026-12-06 from the review of the valves PR. Small. Convenience only: `AddValve(typeof(TValve))` does the same job.
+
+**Related**: `AddValve` returns `IConduitConfigurationBuilder` so it chains, but its neighbours `AddDefaultPreExecutionStage` and `AddDefaultPostExecutionStage` return `void`. Make the default-stage methods return the builder too, in the same change that adds these overloads. It's a breaking change for any custom `IConduitConfigurationBuilder` implementation (ADR-0007).
+
 ## Not gaps (parity already exists)
 
 - **Pre/post-processors** — Conduit's default pre-execution stages (`AddDefaultPreExecutionStage`) cover MediatR's `IRequestPreProcessor`. A response-aware stage after the handler (`ResponseAwarePipeStage<,>`, ADR-0025) covers `IRequestPostProcessor`.
