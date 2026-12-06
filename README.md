@@ -93,6 +93,24 @@ public class TimingValve<TRequest, TResponse>(ILog logger) : IValve<TRequest, TR
 }
 ```
 
+A closed valve fits one request/response pair. This one skips the handler on a cache hit by returning without calling `downstream`:
+
+```csharp
+public class GreetingCacheValve(IMemoryCache cache) : IValve<GetGreeting, GreetingResponse>
+{
+    public async Task<GreetingResponse?> ExecuteAsync(GetGreeting request, Downstream<GreetingResponse> downstream, CancellationToken cancellationToken)
+    {
+        if (cache.TryGetValue(request.Name, out GreetingResponse? cached))
+            return cached; // handler skipped
+
+        var response = await downstream();
+        if (response is not null)
+            cache.Set(request.Name, response, TimeSpan.FromMinutes(5));
+        return response;
+    }
+}
+```
+
 ```csharp
 services.AddConduit(config =>
 {
