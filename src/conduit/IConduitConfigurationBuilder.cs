@@ -127,4 +127,17 @@ public interface IConduitConfigurationBuilder
     /// <typeparam name="TManifold">The manifold type, such as <c>ConcurrentManifold</c>.</typeparam>
     /// <returns>The current configuration builder instance.</returns>
     IConduitConfigurationBuilder UseManifold<TManifold>() where TManifold : class, IManifold;
+
+    /// <summary>
+    /// Registers, as scoped, every outlet found in the assembly of the specified locator type, under every closed
+    /// <c>IOutlet&lt;TNotification&gt;</c> it implements. An outlet already registered for the same notification type
+    /// isn't added again (ADR-0027).
+    /// </summary>
+    /// <typeparam name="TLocator">A type from the assembly to scan for outlets.</typeparam>
+    /// <returns>The current configuration builder instance.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// A discovered outlet is itself generic (e.g. <c>LogOutlet&lt;TNotification&gt;</c>). Register each closed form by
+    /// hand instead.
+    /// </exception>
+    IConduitConfigurationBuilder RegisterOutletsFromAssemblyContaining<TLocator>();
 }

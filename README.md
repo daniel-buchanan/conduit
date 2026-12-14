@@ -130,6 +130,44 @@ The first valve added is the outermost. An open generic valve must take exactly 
 
 Valves wrap only the handler. Pre- and post-execution stages stay a flat sequence outside them, so post stages still run when a valve skips the handler. To skip it, return without calling `downstream`, and return null for no response. An exception thrown by a valve counts as a handler exception, so `IRequestExceptionHandler` sees it. Calling `downstream` twice runs the handler twice. See [ADR-0026](docs/adr/0026-valves-wrap-the-handler-and-stages-stay-flat.md).
 
+## Notifications
+
+A notification is an event published to every outlet that accepts it, including none. It's Conduit's equivalent of MediatR's `INotification`/`Publish`, with `IOutlet<TNotification>` in place of `INotificationHandler`:
+
+```csharp
+public record OrderShipped(Guid OrderId) : INotification;
+
+public class EmailCustomer(IEmailSender email) : IOutlet<OrderShipped>
+{
+    public Task HandleAsync(OrderShipped notification, CancellationToken cancellationToken)
+        => email.SendShippedAsync(notification.OrderId, cancellationToken);
+}
+
+await conduit.PublishAsync(new OrderShipped(orderId));
+```
+
+An outlet for a base class or interface also receives every notification derived from it, so an outlet for `INotification` receives them all:
+
+```csharp
+public class AuditEverything(IAuditLog audit) : IOutlet<INotification>
+{
+    public Task HandleAsync(INotification notification, CancellationToken cancellationToken)
+        => audit.RecordAsync(notification, cancellationToken);
+}
+```
+
+```csharp
+services.AddConduit(config =>
+{
+    config.RegisterOutletsFromAssemblyContaining<Program>(); // or RegisterOutlet<OrderShipped, EmailCustomer>()
+    config.UseManifold<ConcurrentManifold>();                 // optional: run outlets all at once
+});
+```
+
+Outlets run most specific first: outlets for the notification's own type, then its base classes, then its interfaces. They're registered as scoped, and registering the same outlet for the same notification twice registers it once. A manifold decides how they run: `SequentialManifold`, the default, runs them one after another, and `ConcurrentManifold` runs them all at once. You can write your own `IManifold`. `PublishObjectAsync` publishes a notification whose type is only known at runtime.
+
+An outlet's exception arrives wrapped in `OutletFailedException`, as a stage's does in `StageFailedException`. A sequential publish stops at the first failure. A concurrent one lets every outlet finish, and if several fail, one `OutletFailedException` holds them all. Conduit's own exceptions, such as `ValidationFailedException` from a request an outlet pushes, and cancellation of your token, come through unwrapped. Stages, valves, validation and exception handlers don't run on publish. See [ADR-0027](docs/adr/0027-notifications-publish-to-outlets-found-by-notification-type.md).
+
 ## Validation
 
 The optional `conduit.validation` package adds a `ValidationStage` that runs before your handler:

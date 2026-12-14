@@ -227,4 +227,11 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
         _manifold = typeof(TManifold);
         return this;
     }
+
+    /// <inheritdoc/>
+    public IConduitConfigurationBuilder RegisterOutletsFromAssemblyContaining<TLocator>()
+    {
+        _outlets.AddRange(ReflectionHelper.GetRegistrationsFromAssemblyContaining<TLocator, IOutlet>());
+        return this;
+    }
 }

@@ -6,13 +6,11 @@ Policy: an item stays listed here until implemented. Once built, remove its entr
 
 ## Priority order
 
-### 2. Notifications and publisher strategies (`INotification`/`Publish`)
+### 2. Split `IConduit` into push and publish interfaces
 
-MediatR's one-event-to-many-handlers dispatch, with a pluggable `INotificationPublisher` strategy (sequential vs. concurrent). Conduit enforces strict 1:1 `Pipe` registration (`PipeAlreadyRegisteredException`); no multi-handler dispatch path exists, so there is no route for domain events. Research §3.11–3.12.
+MediatR's `IMediator` is `ISender` (send) plus `IPublisher` (publish), so a consumer can depend on just the one it needs. Conduit's `IConduit` carries both `PushAsync` and `PublishAsync` (ADR-0027). Research §3.11.
 
-**Status**: already tracked as a known gap in `CONTEXT.md`'s "Notification" glossary entry. Not currently required by any consumer. Large.
-
-**Follow-on**: once Notification exists, split `IConduit` into a `Push`-only and a `Publish`-only interface (mirroring MediatR's `ISender`/`IPublisher`), so consumers can depend on just the one they need. Not independently prioritized — tied to this item.
+**Status**: follow-on from notifications, which landed 2026-12-14. Small, and breaking for anything that implements `IConduit` itself.
 
 ### 3. Streaming requests and stream behaviors
 
@@ -28,7 +26,7 @@ MediatR's `TResponse` is unconstrained. Conduit's `IRequest<TResult> where TResu
 
 ### 6. Generic handlers
 
-MediatR's `RegisterGenericHandlers` lets the scan register open-generic request handlers, closing each over every scanned type that satisfies its constraints (with registration limits). Conduit's `RegisterHandlersFromAssemblyContaining` throws on an open generic type (`src/conduit/Helpers/ReflectionHelper.cs`); a closed form can only be registered by hand (`RegisterHandler<Ping, Pong, GenericHandler<Ping, Pong>>()`). The open-generic mechanism already works for framework stages (`ValidationStage<,>`). Research §3.28.
+MediatR's `RegisterGenericHandlers` lets the scan register open-generic request handlers, closing each over every scanned type that satisfies its constraints (with registration limits). Conduit's `RegisterHandlersFromAssemblyContaining` throws on an open generic type (`src/conduit/Helpers/ReflectionHelper.cs`); a closed form can only be registered by hand (`RegisterHandler<Ping, Pong, GenericHandler<Ping, Pong>>()`). `RegisterOutletsFromAssemblyContaining` throws on an open-generic outlet (`LogOutlet<T> : IOutlet<T>`) the same way, which MediatR's scan registers. The open-generic mechanism already works for framework stages (`ValidationStage<,>`). Research §3.28.
 
 **Status**: added 2026-12-04; previously excluded from this roadmap as a hardening task. Small to medium.
 
@@ -38,11 +36,11 @@ MediatR's scan registers open-generic `IRequestExceptionHandler<,,>` and `IReque
 
 **Status**: added 2026-12-04. Small.
 
-### 8. Polymorphic (contravariant) dispatch
+### 8. Polymorphic (contravariant) dispatch for requests
 
-MediatR's handler-side interfaces are contravariant in the request, and its scan registers every concretion assignable to a closed interface, so a handler for a base type serves derived requests. Every Conduit handler and exception interface is invariant (`src/conduit/IRequestHandler.cs`, `src/conduit/Exceptions/Handling/IRequestExceptionHandler.cs`), and the exception runner closes on the exact `typeof(TRequest)` (`src/conduit/Pipes/ExceptionHandlerRunner.cs`). Research §3.7.
+MediatR's handler-side interfaces are contravariant in the request, and its scan registers every concretion assignable to a closed interface, so a handler for a base type serves derived requests. Notifications already have this: outlets for a base type receive derived notifications (ADR-0027). Every Conduit handler and exception interface is invariant (`src/conduit/IRequestHandler.cs`, `src/conduit/Exceptions/Handling/IRequestExceptionHandler.cs`), and the exception runner closes on the exact `typeof(TRequest)` (`src/conduit/Pipes/ExceptionHandlerRunner.cs`). Research §3.7.
 
-**Status**: added 2026-12-04. Small on its own; most of the payoff is base-type notification handlers, so design it with item 2.
+**Status**: added 2026-12-04; narrowed 2026-12-14 to requests and exception handlers once notifications landed. Small.
 
 ### 9. Scan options
 
@@ -85,5 +83,6 @@ MediatR registers behaviors through `AddBehavior` (4 overloads, generic and `Typ
 ## Not gaps (parity already exists)
 
 - **Pre/post-processors** — Conduit's default pre-execution stages (`AddDefaultPreExecutionStage`) cover MediatR's `IRequestPreProcessor`. A response-aware stage after the handler (`ResponseAwarePipeStage<,>`, ADR-0025) covers `IRequestPostProcessor`.
-- **Assembly scanning / auto-registration** — `RegisterHandlersFromAssemblyContaining`, `RegisterExceptionHandlersFromAssemblyContaining`, `RegisterPipesFromAssemblyContaining` and `AddValidation()`'s app-domain scan cover `AddMediatR`'s scan. Missing scan inputs and filters are item 9.
+- **Assembly scanning / auto-registration** — `RegisterHandlersFromAssemblyContaining`, `RegisterExceptionHandlersFromAssemblyContaining`, `RegisterPipesFromAssemblyContaining`, `RegisterOutletsFromAssemblyContaining` and `AddValidation()`'s app-domain scan cover `AddMediatR`'s scan. Missing scan inputs and filters are item 9.
+- **Notifications** — `INotification`, `IOutlet<T>` and `PublishAsync`/`PublishObjectAsync`, with `SequentialManifold`/`ConcurrentManifold` and base-type outlets, cover `INotification`/`Publish` and `INotificationPublisher` (ADR-0027).
 - **Deliberate divergences** — void requests as `IRequest<Unit>` and invariant `IRequest<T>` (ADR-0024), `PushObjectAsync` as a separate strict method (ADR-0023), wrapping unhandled exceptions in `StageFailedException` (ADR-0004), and the transient `IConduit` (ADR-0017). Each is recorded in its ADR; see the research's verdict table for the full list.
