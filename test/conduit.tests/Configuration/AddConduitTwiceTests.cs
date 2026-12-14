@@ -47,4 +47,19 @@ public class AddConduitTwiceTests
         // Assert
         Assert.IsType<ConcurrentManifold>(services.BuildServiceProvider().GetRequiredService<IManifold>());
     }
+
+    [Fact]
+    public void AddConduit_Should_Not_Throw_When_The_Caller_Registered_Their_Own_IConduit_First()
+    {
+        // Arrange: a decorator or test double registered before Conduit itself is not a second AddConduit.
+        var services = new ServiceCollection();
+        services.AddSingleton(new Mock<IConduit>().Object);
+
+        // Act
+        var act = () => services.AddConduit(new Mock<ILog>().Object);
+
+        // Assert
+        var exception = Record.Exception(act);
+        Assert.Null(exception);
+    }
 }

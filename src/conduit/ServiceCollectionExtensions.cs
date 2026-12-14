@@ -24,8 +24,10 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddConduit(this IServiceCollection services, ILog? logger = null)
     {
         // A second call would re-add the defaults over the first call's choices, such as its manifold (ADR-0028).
-        if (services.Any(d => d.ServiceType == typeof(IConduit)))
+        // A private marker, not IConduit, so a caller's own IConduit registration isn't mistaken for Conduit.
+        if (services.Any(d => d.ServiceType == typeof(ConduitAddedMarker)))
             throw new ConduitAlreadyRegisteredException();
+        services.AddSingleton<ConduitAddedMarker>();
         services.AddTransient<IConduit, Conduit>();
         services.AddSingleton<IStdConsole, StdConsole>();
         if(logger != null) services.AddSingleton(logger);
@@ -67,4 +69,7 @@ public static class ServiceCollectionExtensions
         foreach(var def in defs) services.Add(def);
         return services;
     }
+
+    /// <summary>Records that <c>AddConduit</c> has run on a service collection.</summary>
+    private sealed class ConduitAddedMarker;
 }
