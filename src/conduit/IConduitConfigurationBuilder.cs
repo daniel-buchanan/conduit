@@ -1,3 +1,4 @@
+using conduit.Notifications;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace conduit;
@@ -107,4 +108,36 @@ public interface IConduitConfigurationBuilder
     /// <typeparam name="TLocator">A type from the assembly to scan for pipes.</typeparam>
     /// <returns>The current configuration builder instance.</returns>
     IConduitConfigurationBuilder RegisterPipesFromAssemblyContaining<TLocator>();
+
+    /// <summary>
+    /// Registers an outlet for a notification type, as scoped. Registering the same outlet for the same notification
+    /// type again does nothing, so it runs once (ADR-0027).
+    /// </summary>
+    /// <typeparam name="TNotification">The notification type the outlet accepts.</typeparam>
+    /// <typeparam name="TOutlet">The outlet type.</typeparam>
+    /// <returns>The current configuration builder instance.</returns>
+    IConduitConfigurationBuilder RegisterOutlet<TNotification, TOutlet>()
+        where TNotification : INotification
+        where TOutlet : class, IOutlet<TNotification>;
+
+    /// <summary>
+    /// Chooses how a publish runs its outlets, replacing the default <c>SequentialManifold</c>. The manifold is
+    /// registered as a singleton; the last call wins (ADR-0027).
+    /// </summary>
+    /// <typeparam name="TManifold">The manifold type, such as <c>ConcurrentManifold</c>.</typeparam>
+    /// <returns>The current configuration builder instance.</returns>
+    IConduitConfigurationBuilder UseManifold<TManifold>() where TManifold : class, IManifold;
+
+    /// <summary>
+    /// Registers, as scoped, every outlet found in the assembly of the specified locator type, under every closed
+    /// <c>IOutlet&lt;TNotification&gt;</c> it implements. An outlet already registered for the same notification type
+    /// isn't added again (ADR-0027).
+    /// </summary>
+    /// <typeparam name="TLocator">A type from the assembly to scan for outlets.</typeparam>
+    /// <returns>The current configuration builder instance.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// A discovered outlet is itself generic (e.g. <c>LogOutlet&lt;TNotification&gt;</c>). Register each closed form by
+    /// hand instead.
+    /// </exception>
+    IConduitConfigurationBuilder RegisterOutletsFromAssemblyContaining<TLocator>();
 }

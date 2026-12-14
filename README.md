@@ -47,6 +47,8 @@ services.AddConduit(config =>
 var response = await conduit.PushAsync(new GetGreeting { Name = "World" });
 ```
 
+Call `AddConduit` once per service collection; a second call throws `ConduitAlreadyRegisteredException` ([ADR-0028](docs/adr/0028-addconduit-may-be-called-once-per-service-collection.md)).
+
 `PushAsync` throws `PipeNotFoundException` if no pipe is registered for the request/response pair. `PushWithDebugAsync` returns the same response wrapped with per-stage timing.
 
 When the request type is only known at runtime (deserialized from a queue, routed by a generic endpoint), push it with `PushObjectAsync`. Conduit takes the response type from the `IRequest<TResponse>` the request implements:
@@ -129,6 +131,44 @@ services.AddConduit(config =>
 The first valve added is the outermost. An open generic valve must take exactly `(TRequest, TResponse)`, in that order, and is skipped on pipes whose types don't satisfy its constraints. A closed valve applies only to its own request/response pair. `AddValve` registers the valve as transient unless you've already registered it.
 
 Valves wrap only the handler. Pre- and post-execution stages stay a flat sequence outside them, so post stages still run when a valve skips the handler. To skip it, return without calling `downstream`, and return null for no response. An exception thrown by a valve counts as a handler exception, so `IRequestExceptionHandler` sees it. Calling `downstream` twice runs the handler twice. See [ADR-0026](docs/adr/0026-valves-wrap-the-handler-and-stages-stay-flat.md).
+
+## Notifications
+
+A notification is published to every outlet that accepts it, including none. It's Conduit's equivalent of MediatR's `INotification`/`Publish`, with `IOutlet<TNotification>` in place of `INotificationHandler`:
+
+```csharp
+public record OrderShipped(Guid OrderId) : INotification;
+
+public class EmailCustomer(IEmailSender email) : IOutlet<OrderShipped>
+{
+    public Task HandleAsync(OrderShipped notification, CancellationToken cancellationToken)
+        => email.SendShippedAsync(notification.OrderId, cancellationToken);
+}
+
+await conduit.PublishAsync(new OrderShipped(orderId));
+```
+
+An outlet for a base class or interface also receives every notification derived from it, so an outlet for `INotification` receives them all:
+
+```csharp
+public class AuditEverything(IAuditLog audit) : IOutlet<INotification>
+{
+    public Task HandleAsync(INotification notification, CancellationToken cancellationToken)
+        => audit.RecordAsync(notification, cancellationToken);
+}
+```
+
+```csharp
+services.AddConduit(config =>
+{
+    config.RegisterOutletsFromAssemblyContaining<Program>(); // or RegisterOutlet<OrderShipped, EmailCustomer>()
+    config.UseManifold<ConcurrentManifold>();                 // optional: run outlets all at once
+});
+```
+
+Outlets run most specific first: outlets for the notification's own type, then its base classes, then its interfaces. They're registered as scoped, and registering the same outlet for the same notification twice registers it once. A manifold decides how they run: `SequentialManifold`, the default, runs them one after another, and `ConcurrentManifold` runs them all at once. Concurrent outlets share the caller's scope, so a scoped service that doesn't allow parallel use, such as an EF Core `DbContext`, will fail when two outlets use it at the same time; keep such outlets sequential, or give each its own scope. You can write your own `IManifold`. `PublishObjectAsync` publishes a notification whose type is only known at runtime.
+
+An outlet's exception arrives wrapped in `OutletFailedException`, as a stage's does in `StageFailedException`. A sequential publish stops at the first failure. A concurrent one lets every outlet finish, and if several fail, one `OutletFailedException` holds them all. Conduit's own exceptions, such as `ValidationFailedException` from a request an outlet pushes, and cancellation of your token, come through unwrapped. Once your token is cancelled, no further outlets start; if an outlet also failed, even with one of Conduit's own exceptions, you get `OutletCancelledException`, an `OperationCanceledException` with that failure inside. Stages, valves, validation and exception handlers don't run on publish. See [ADR-0027](docs/adr/0027-notifications-publish-to-outlets-found-by-notification-type.md).
 
 ## Validation
 

@@ -1,6 +1,7 @@
 using System.Reflection;
 using conduit.common;
 using conduit.Exceptions;
+using conduit.Notifications;
 using conduit.Pipes;
 
 namespace conduit;
@@ -100,4 +101,13 @@ public class Conduit(IServiceProvider provider) : IConduit
         var result = await ((Task<T?>)method?.Invoke(pipe, [request, cancellationToken])!)!;
         return result;
     }
+
+    /// <inheritdoc/>
+    public async Task PublishAsync<TNotification>(TNotification notification, CancellationToken cancellationToken = default)
+        where TNotification : INotification
+        => await new Publisher(provider).PublishAsync(notification, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task PublishObjectAsync(object notification, CancellationToken cancellationToken = default)
+        => await new Publisher(provider).PublishAsync(notification, cancellationToken);
 }

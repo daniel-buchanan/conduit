@@ -2,6 +2,7 @@ using System.Linq;
 using conduit.common;
 using conduit.Exceptions.Handling;
 using conduit.Helpers;
+using conduit.Notifications;
 using conduit.Pipes;
 using conduit.Pipes.Stages;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +18,8 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
     private readonly DefaultPipeConfiguration _defaultPipeConfiguration = new();
     private readonly List<ServiceDescriptor> _descriptors = new();
     private readonly List<Type> _valves = new();
+    private readonly List<ServiceDescriptor> _outlets = new();
+    private Type? _manifold;
     private readonly PipeConfigurationRegistry _pipeConfigurationRegistry = new();
 
     /// <summary>
@@ -54,6 +57,9 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
         services.AddRange(_descriptors.ToArray());
         // TryAdd: keep a lifetime the caller already chose for a valve, and register a valve used twice once.
         services.TryAdd(_valves.Select(valve => new ServiceDescriptor(valve, valve, ServiceLifetime.Transient)));
+        // TryAddEnumerable: the same outlet for the same notification type registers, and runs, once (ADR-0027).
+        services.TryAddEnumerable(_outlets);
+        if (_manifold is not null) services.Replace(ServiceDescriptor.Singleton(typeof(IManifold), _manifold));
         services.AddSingleton(_defaultPipeConfiguration);
 
         _pipeConfigurationRegistry.Lock();
@@ -203,6 +209,32 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
         }
 
         AddDescriptors(descriptors);
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public IConduitConfigurationBuilder RegisterOutlet<TNotification, TOutlet>()
+        where TNotification : INotification
+        where TOutlet : class, IOutlet<TNotification>
+    {
+        _outlets.Add(ServiceDescriptor.Scoped(typeof(IOutlet<TNotification>), typeof(TOutlet)));
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public IConduitConfigurationBuilder UseManifold<TManifold>() where TManifold : class, IManifold
+    {
+        _manifold = typeof(TManifold);
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public IConduitConfigurationBuilder RegisterOutletsFromAssemblyContaining<TLocator>()
+    {
+        // Found by IOutlet<>'s definition, not a public non-generic root a class could implement on its own.
+        static bool IsOutlet(Type i) => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IOutlet<>);
+        foreach (var outlet in ReflectionHelper.GetTypesFromAssembly<TLocator>(IsOutlet))
+            _outlets.AddRange(ReflectionHelper.ClosedInterfacesOf(outlet, IsOutlet).Select(s => ServiceDescriptor.Scoped(s, outlet)));
         return this;
     }
 }

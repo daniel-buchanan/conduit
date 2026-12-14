@@ -1,6 +1,8 @@
 using conduit.common;
 using conduit.Configuration;
+using conduit.Exceptions;
 using conduit.logging;
+using conduit.Notifications;
 using conduit.Pipes;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,8 +20,14 @@ public static class ServiceCollectionExtensions
     /// <param name="logger">A logger instance to use, if not provided the default console logger will be used.</param>
     /// <param name="services">The <see cref="IServiceCollection"/> to add the services to.</param>
     /// <returns>The <see cref="IServiceCollection"/> so that additional calls can be chained.</returns>
+    /// <exception cref="ConduitAlreadyRegisteredException">Conduit has already been added to <paramref name="services"/>.</exception>
     public static IServiceCollection AddConduit(this IServiceCollection services, ILog? logger = null)
     {
+        // A second call would re-add the defaults over the first call's choices, such as its manifold (ADR-0028).
+        // A private marker, not IConduit, so a caller's own IConduit registration isn't mistaken for Conduit.
+        if (services.Any(d => d.ServiceType == typeof(ConduitAddedMarker)))
+            throw new ConduitAlreadyRegisteredException();
+        services.AddSingleton<ConduitAddedMarker>();
         services.AddTransient<IConduit, Conduit>();
         services.AddSingleton<IStdConsole, StdConsole>();
         if(logger != null) services.AddSingleton(logger);
@@ -27,6 +35,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IEnvironment, EnvironmentImpl>();
         services.AddSingleton<IPipeConfigurationRegistry, PipeConfigurationRegistry>();
         services.AddTransient<IPipeFactory, PipeFactory>();
+        services.AddSingleton<IManifold, SequentialManifold>();
         return services;
     }
 
@@ -38,6 +47,7 @@ public static class ServiceCollectionExtensions
     /// <param name="logger">A logger instance to use, if not provided the default console logger will be used.</param>
     /// <param name="services">The <see cref="IServiceCollection"/> to add the services to.</param>
     /// <returns>The <see cref="IServiceCollection"/> so that additional calls can be chained.</returns>
+    /// <exception cref="ConduitAlreadyRegisteredException">Conduit has already been added to <paramref name="services"/>.</exception>
     public static IServiceCollection AddConduit(this IServiceCollection services, Action<IConduitConfigurationBuilder> configure,
         ILog? logger = null)
     {
@@ -59,4 +69,7 @@ public static class ServiceCollectionExtensions
         foreach(var def in defs) services.Add(def);
         return services;
     }
+
+    /// <summary>Records that <c>AddConduit</c> has run on a service collection.</summary>
+    private sealed class ConduitAddedMarker;
 }
