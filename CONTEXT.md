@@ -86,7 +86,7 @@ The pipe-level effect of a `RequestExceptionHandler`/`StageExceptionHandler` cal
 _Avoid_: "abort"/"cancel" — unrelated to `CancellationToken`.
 
 **Notification**:
-A one-event-to-many-outlets message (`INotification`), published with `IConduit.PublishAsync`. Unlike a `Request`, it has no response, goes to any number of `Outlet`s (including none), and never passes through a `Pipe` or its `Stage`s or `Valve`s ([ADR-0027](docs/adr/0027-notifications-publish-to-outlets-found-by-notification-type.md)).
+What `IConduit.PublishAsync` sends to any number of `Outlet`s (`INotification`). Unlike a `Request`, it has no response, may reach no `Outlet` at all, and never passes through a `Pipe` or its `Stage`s or `Valve`s ([ADR-0027](docs/adr/0027-notifications-publish-to-outlets-found-by-notification-type.md)).
 _Avoid_: Event (too broad), message.
 
 **Outlet**:

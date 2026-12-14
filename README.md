@@ -134,7 +134,7 @@ Valves wrap only the handler. Pre- and post-execution stages stay a flat sequenc
 
 ## Notifications
 
-A notification is an event published to every outlet that accepts it, including none. It's Conduit's equivalent of MediatR's `INotification`/`Publish`, with `IOutlet<TNotification>` in place of `INotificationHandler`:
+A notification is published to every outlet that accepts it, including none. It's Conduit's equivalent of MediatR's `INotification`/`Publish`, with `IOutlet<TNotification>` in place of `INotificationHandler`:
 
 ```csharp
 public record OrderShipped(Guid OrderId) : INotification;
