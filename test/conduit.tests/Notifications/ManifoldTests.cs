@@ -1,6 +1,7 @@
 using conduit.Exceptions;
 using conduit.logging;
 using conduit.Notifications;
+using conduit.Pipes.Stages;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Xunit;
@@ -75,6 +76,19 @@ public class ManifoldTests
         {
             await Task.Yield();
             throw BoomB;
+        }
+    }
+
+    public static readonly ValidationFailedException Invalid =
+        new(ValidationResult.WithFailure(new OrderShipped(), [new ValidationError("OrderId", "required")]));
+
+    /// <summary>Fails as an outlet does when a request it pushes fails validation.</summary>
+    public class InvalidPushOutlet : IOutlet<OrderShipped>
+    {
+        public async Task HandleAsync(OrderShipped notification, CancellationToken cancellationToken)
+        {
+            await Task.Yield();
+            throw Invalid;
         }
     }
 
@@ -206,5 +220,21 @@ public class ManifoldTests
         // Assert
         var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(act);
         Assert.Equal(cancelled.Token, exception.CancellationToken);
+    }
+
+    [Fact]
+    public async Task ConcurrentManifold_Should_Pass_A_Conduit_Exception_Through_Among_Several_Failures()
+    {
+        // Arrange: one outlet's push fails validation while another fails outright.
+        var (conduit, _) = Build(c => c
+            .UseManifold<ConcurrentManifold>()
+            .RegisterOutlet<OrderShipped, ThrowingA>()
+            .RegisterOutlet<OrderShipped, InvalidPushOutlet>());
+
+        // Act
+        var exception = await Assert.ThrowsAsync<ValidationFailedException>(() => conduit.PublishAsync(new OrderShipped()));
+
+        // Assert: unwrapped, so ASP.NET Core still maps it to 400.
+        Assert.Same(Invalid, exception);
     }
 }
