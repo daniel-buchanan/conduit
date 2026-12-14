@@ -92,6 +92,36 @@ public class ManifoldTests
         }
     }
 
+    public class InnerNotification : INotification;
+
+    public static readonly InvalidOperationException InnerBoomX = new("inner X");
+    public static readonly InvalidOperationException InnerBoomY = new("inner Y");
+
+    public class InnerX : IOutlet<InnerNotification>
+    {
+        public async Task HandleAsync(InnerNotification notification, CancellationToken cancellationToken)
+        {
+            await Task.Yield();
+            throw InnerBoomX;
+        }
+    }
+
+    public class InnerY : IOutlet<InnerNotification>
+    {
+        public async Task HandleAsync(InnerNotification notification, CancellationToken cancellationToken)
+        {
+            await Task.Yield();
+            throw InnerBoomY;
+        }
+    }
+
+    /// <summary>Publishes a notification whose two outlets both fail.</summary>
+    public class NestedPublishingOutlet(IConduit conduit) : IOutlet<OrderShipped>
+    {
+        public Task HandleAsync(OrderShipped notification, CancellationToken cancellationToken)
+            => conduit.PublishAsync(new InnerNotification(), cancellationToken);
+    }
+
     public class CancellationObserver1 : IOutlet<OrderShipped>
     {
         public async Task HandleAsync(OrderShipped notification, CancellationToken cancellationToken)
@@ -200,7 +230,9 @@ public class ManifoldTests
         // Assert
         Assert.Contains("2 outlets failed", exception.Message);
         var aggregate = Assert.IsType<AggregateException>(exception.InnerException);
-        Assert.Equal(new Exception[] { BoomA, BoomB }, aggregate.InnerExceptions);
+        Assert.Equal(2, aggregate.InnerExceptions.Count);
+        Assert.Contains(BoomA, aggregate.InnerExceptions);
+        Assert.Contains(BoomB, aggregate.InnerExceptions);
     }
 
     [Fact]
@@ -236,5 +268,28 @@ public class ManifoldTests
 
         // Assert: unwrapped, so ASP.NET Core still maps it to 400.
         Assert.Same(Invalid, exception);
+    }
+
+    [Fact]
+    public async Task ConcurrentManifold_Should_Flatten_A_Nested_Publishs_Failures_Into_One_List()
+    {
+        // Arrange: one outlet's own publish fails twice over, while another outlet fails.
+        var (conduit, _) = Build(c => c
+            .UseManifold<ConcurrentManifold>()
+            .RegisterOutlet<OrderShipped, NestedPublishingOutlet>()
+            .RegisterOutlet<OrderShipped, ThrowingA>()
+            .RegisterOutlet<InnerNotification, InnerX>()
+            .RegisterOutlet<InnerNotification, InnerY>());
+
+        // Act
+        var exception = await Assert.ThrowsAsync<OutletFailedException>(() => conduit.PublishAsync(new OrderShipped()));
+
+        // Assert: one flat list of what the outlets threw, not an AggregateException inside another.
+        var aggregate = Assert.IsType<AggregateException>(exception.InnerException);
+        // Concurrent outlets finish in no promised order.
+        Assert.Equal(3, aggregate.InnerExceptions.Count);
+        Assert.Contains(InnerBoomX, aggregate.InnerExceptions);
+        Assert.Contains(InnerBoomY, aggregate.InnerExceptions);
+        Assert.Contains(BoomA, aggregate.InnerExceptions);
     }
 }

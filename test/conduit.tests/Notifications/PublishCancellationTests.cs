@@ -175,6 +175,8 @@ public class PublishCancellationTests
 
         // Assert
         var aggregate = Assert.IsType<AggregateException>(exception.InnerException);
-        Assert.Equal(new Exception[] { Boom, BoomB }, aggregate.InnerExceptions);
+        Assert.Equal(2, aggregate.InnerExceptions.Count);
+        Assert.Contains(Boom, aggregate.InnerExceptions);
+        Assert.Contains(BoomB, aggregate.InnerExceptions);
     }
 }

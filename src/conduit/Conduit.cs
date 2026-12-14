@@ -207,9 +207,14 @@ public class Conduit(IServiceProvider provider) : IConduit
             $"{failures.Count} outlets failed for notification {typeName}", new AggregateException(Originals(failures)));
     }
 
-    /// <summary>The exceptions the outlets themselves threw, with Conduit's wrapping removed.</summary>
+    /// <summary>
+    /// The exceptions the outlets themselves threw, with Conduit's wrapping removed. A failure that already holds
+    /// several, such as a nested publish's, contributes each of them, so the caller gets one flat list.
+    /// </summary>
     private static IEnumerable<Exception> Originals(IEnumerable<Exception> failures)
-        => failures.Select(e => e is OutletFailedException { InnerException: { } original } ? original : e);
+        => failures.SelectMany(e => e is OutletFailedException { InnerException: { } original }
+            ? original is AggregateException several ? several.Flatten().InnerExceptions : [original]
+            : (IEnumerable<Exception>)[e]);
 
     private static readonly ConcurrentDictionary<Type, Func<object, object, CancellationToken, Task>> OutletInvokers = new();
 
