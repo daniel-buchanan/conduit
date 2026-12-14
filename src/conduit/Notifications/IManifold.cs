@@ -18,6 +18,9 @@ public interface IManifold
     /// </summary>
     /// <param name="outlets">The outlets, most specific notification type first.</param>
     /// <param name="cancellationToken">The token for the publish.</param>
-    /// <returns>A task that completes when the outlets have run.</returns>
+    /// <returns>
+    /// A task that completes when the outlets have run. A manifold that runs outlets concurrently reports several
+    /// failures as an <see cref="AggregateException"/> of them, which Conduit turns into one failure for the caller.
+    /// </returns>
     Task DistributeAsync(IReadOnlyList<OutletRun> outlets, CancellationToken cancellationToken);
 }

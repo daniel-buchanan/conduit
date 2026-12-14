@@ -1,3 +1,4 @@
+using conduit.Notifications;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace conduit;
@@ -118,4 +119,12 @@ public interface IConduitConfigurationBuilder
     IConduitConfigurationBuilder RegisterOutlet<TNotification, TOutlet>()
         where TNotification : INotification
         where TOutlet : class, IOutlet<TNotification>;
+
+    /// <summary>
+    /// Chooses how a publish runs its outlets, replacing the default <c>SequentialManifold</c>. The manifold is
+    /// registered as a singleton; the last call wins (ADR-0027).
+    /// </summary>
+    /// <typeparam name="TManifold">The manifold type, such as <c>ConcurrentManifold</c>.</typeparam>
+    /// <returns>The current configuration builder instance.</returns>
+    IConduitConfigurationBuilder UseManifold<TManifold>() where TManifold : class, IManifold;
 }

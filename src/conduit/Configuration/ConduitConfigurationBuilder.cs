@@ -2,6 +2,7 @@ using System.Linq;
 using conduit.common;
 using conduit.Exceptions.Handling;
 using conduit.Helpers;
+using conduit.Notifications;
 using conduit.Pipes;
 using conduit.Pipes.Stages;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +19,7 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
     private readonly List<ServiceDescriptor> _descriptors = new();
     private readonly List<Type> _valves = new();
     private readonly List<ServiceDescriptor> _outlets = new();
+    private Type? _manifold;
     private readonly PipeConfigurationRegistry _pipeConfigurationRegistry = new();
 
     /// <summary>
@@ -57,6 +59,7 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
         services.TryAdd(_valves.Select(valve => new ServiceDescriptor(valve, valve, ServiceLifetime.Transient)));
         // TryAddEnumerable: the same outlet for the same notification type registers, and runs, once (ADR-0027).
         services.TryAddEnumerable(_outlets);
+        if (_manifold is not null) services.Replace(ServiceDescriptor.Singleton(typeof(IManifold), _manifold));
         services.AddSingleton(_defaultPipeConfiguration);
 
         _pipeConfigurationRegistry.Lock();
@@ -215,6 +218,13 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
         where TOutlet : class, IOutlet<TNotification>
     {
         _outlets.Add(ServiceDescriptor.Scoped(typeof(IOutlet<TNotification>), typeof(TOutlet)));
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public IConduitConfigurationBuilder UseManifold<TManifold>() where TManifold : class, IManifold
+    {
+        _manifold = typeof(TManifold);
         return this;
     }
 }

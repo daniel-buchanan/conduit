@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 using conduit.common;
 using conduit.Exceptions;
 using conduit.logging;
@@ -159,7 +160,36 @@ public class Conduit(IServiceProvider provider) : IConduit
         }
 
         logger.Debug($"[{publishId}] Publishing {typeName} to {runs.Count} outlet(s)");
-        await provider.GetRequiredService<IManifold>().DistributeAsync(runs, cancellationToken);
+        try
+        {
+            await provider.GetRequiredService<IManifold>().DistributeAsync(runs, cancellationToken);
+        }
+        catch (AggregateException aggregate)
+        {
+            ThrowCollapsed(aggregate, typeName, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Turns several outlet failures from a concurrent manifold into the one exception the caller sees (ADR-0027):
+    /// caller cancellation if the publish was cancelled, the failure itself if there was only one, a Conduit
+    /// exception unwrapped, or one <see cref="OutletFailedException"/> holding every original exception.
+    /// </summary>
+    private static void ThrowCollapsed(AggregateException aggregate, string typeName, CancellationToken cancellationToken)
+    {
+        var failures = aggregate.Flatten().InnerExceptions;
+        if (cancellationToken.IsCancellationRequested && failures.Any(e => e is OperationCanceledException))
+            throw new OperationCanceledException(cancellationToken);
+        if (failures.Count == 1)
+            ExceptionDispatchInfo.Capture(failures[0]).Throw();
+
+        var passthrough = failures.FirstOrDefault(e => e is IPassthroughException and not OutletFailedException);
+        if (passthrough is not null)
+            ExceptionDispatchInfo.Capture(passthrough).Throw();
+
+        var originals = failures.Select(e => e is OutletFailedException { InnerException: { } original } ? original : e);
+        throw new OutletFailedException(
+            $"{failures.Count} outlets failed for notification {typeName}", new AggregateException(originals));
     }
 
     private static readonly ConcurrentDictionary<Type, Func<object, object, CancellationToken, Task>> OutletInvokers = new();
