@@ -73,6 +73,7 @@
   - `PublishObjectAsync_Should_Fault_The_Task_For_An_Object_That_Is_Not_A_Notification`: `new object()`, so `ArgumentException`, through the task.
   - `PublishObjectAsync_Should_Fault_The_Task_For_A_Null_Notification`: `ArgumentNullException`, through the task.
   - `PublishObjectAsync_Should_Run_The_Outlets_For_The_Runtime_Type`: `PublishObjectAsync((object)new OrderShipped())`; `Steps == ["A"]`.
+  - `PublishAsync_Should_Log_The_Publish_And_Each_Outlet_At_Debug`: keep the `Mock<ILog>` passed to `AddConduit`. Verify `Debug(It.Is<string>(m => m.Contains("OrderShipped") && m.Contains("2 outlet")))` once, and `Debug(It.Is<string>(m => m.Contains(nameof(A))))` once.
 
 - [ ] **Step 2: Run and confirm red.** Run `DOTNET_ROLL_FORWARD=Major dotnet test --filter FullyQualifiedName~Notifications.PublishTests`. The first run fails to compile, because the types don't exist yet. Add the contracts, and `PublishAsync`/`PublishObjectAsync` bodies that throw `NotImplementedException`. Re-run, and confirm every test fails on `NotImplementedException`, except the zero-outlets test if it happens to pass. Then remove the stubs.
 
@@ -89,6 +90,9 @@
     // closed via MakeGenericMethod(N), CreateDelegate(typeof(Func<object, object, CancellationToken, Task>)), cached per N
     ```
     Use a delegate, not `MethodInfo.Invoke`. `Invoke` wraps exceptions in `TargetInvocationException`, which would break Task 3.
+  - **Logging:** resolve `ILog` from `provider` (`GetRequiredService<ILog>()`) inside `PublishCoreAsync`, so `Conduit`'s public constructor doesn't change. Create a `publishId = Guid.NewGuid()`, matching the pipes' `[instanceId]` prefix.
+    - At the start: `Debug($"[{publishId}] Publishing {type.GetGenericName()} to {count} outlet(s)")`.
+    - In each `OutletRun.RunAsync`, before the call: `Debug($"[{publishId}] {outletType.GetGenericName()} :: Running outlet for {type.GetGenericName()}")`.
   - **`ServiceCollectionExtensions.AddConduit(services, logger)`:** add `services.AddSingleton<IManifold, SequentialManifold>()`.
   - **`RegisterOutlet`:** add `ServiceDescriptor.Scoped(typeof(IOutlet<TNotification>), typeof(TOutlet))` to a new `_outlets` list.
   - **`Build`:** call `services.TryAddEnumerable(_outlets)`. This de-duplicates exact (service, implementation) pairs, as the valves' `TryAdd` does.
@@ -152,6 +156,7 @@
 - Wrapping lives in the `OutletRun.RunAsync` that `Conduit` builds (an `async` lambda that `try`s the delegate call):
   - catch `Exception e` unless `e is IPassthroughException`, or `e is OperationCanceledException` while the **publish** token is cancelled;
   - rethrow as `OutletFailedException(message, e)`.
+  - Log every caught outlet exception except caller cancellation, passthrough ones included: `Error($"[{publishId}] {outletType.GetGenericName()} :: Outlet failed for {type.GetGenericName()}", e)`. This mirrors `Pipe.ExecuteStage`, which logs at Error before deciding what to rethrow.
 
 - [ ] **Step 1: Write the failing tests.**
   - `PublishAsync_Should_Wrap_An_Outlet_Exception_In_OutletFailedException`:
@@ -162,6 +167,8 @@
   - `PublishAsync_Should_Pass_A_Conduit_Exception_Through_Unwrapped` (Review Focus 3): the outlet throws `new StageFailedException("inner")`; the caller gets that same instance.
   - `PublishAsync_Should_Not_Double_Wrap_A_Nested_Publish_Failure` (Review Focus 4): outlet X publishes `Inner`, whose outlet throws. The caller gets an `OutletFailedException` whose `InnerException` is the original exception.
   - `PublishAsync_Should_Let_Caller_Cancellation_Through_Unwrapped`: a cancelled token, and an outlet calling `ThrowIfCancellationRequested`; the caller gets `OperationCanceledException`.
+  - `PublishAsync_Should_Log_An_Outlet_Failure_At_Error`: verify `Error(It.Is<string>(m => m.Contains(outletName) && m.Contains("OrderShipped")), originalException)` once.
+  - `PublishAsync_Should_Not_Log_Caller_Cancellation_As_An_Error`: verify `Error(It.IsAny<string>(), It.IsAny<Exception>())` never.
 
 - [ ] **Step 2: Run and confirm red.** Run `DOTNET_ROLL_FORWARD=Major dotnet test --filter FullyQualifiedName~OutletFailureTests`. Expected: the wrap and sync-throw tests fail, because the raw exception escapes. The others may pass already; note which.
 
