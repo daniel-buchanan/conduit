@@ -231,7 +231,10 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
     /// <inheritdoc/>
     public IConduitConfigurationBuilder RegisterOutletsFromAssemblyContaining<TLocator>()
     {
-        _outlets.AddRange(ReflectionHelper.GetRegistrationsFromAssemblyContaining<TLocator, IOutlet>());
+        // Found by IOutlet<>'s definition, not a public non-generic root a class could implement on its own.
+        static bool IsOutlet(Type i) => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IOutlet<>);
+        foreach (var outlet in ReflectionHelper.GetTypesFromAssembly<TLocator>(IsOutlet))
+            _outlets.AddRange(ReflectionHelper.ClosedInterfacesOf(outlet, IsOutlet).Select(s => ServiceDescriptor.Scoped(s, outlet)));
         return this;
     }
 }

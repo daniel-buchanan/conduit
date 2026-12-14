@@ -82,6 +82,13 @@ public class RegisterOutletsFromAssemblyContainingTests
         Assert.Contains("OpenOutlet", rejection.Message);
     }
 
+    [Fact]
+    public void An_Outlet_Should_Have_No_Non_Generic_Root_To_Implement_By_Mistake()
+    {
+        // A public non-generic root would let a class implement it alone, and the scan would then throw for it.
+        Assert.Empty(typeof(IOutlet<>).GetInterfaces());
+    }
+
     /// <summary>
     /// Emits an assembly holding a non-generic locator type and <c>OpenOutlet&lt;TNotification&gt;</c>, and returns
     /// the locator.
