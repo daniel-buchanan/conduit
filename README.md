@@ -47,6 +47,8 @@ services.AddConduit(config =>
 var response = await conduit.PushAsync(new GetGreeting { Name = "World" });
 ```
 
+Call `AddConduit` once per service collection; a second call throws `ConduitAlreadyRegisteredException` ([ADR-0028](docs/adr/0028-addconduit-may-be-called-once-per-service-collection.md)).
+
 `PushAsync` throws `PipeNotFoundException` if no pipe is registered for the request/response pair. `PushWithDebugAsync` returns the same response wrapped with per-stage timing.
 
 When the request type is only known at runtime (deserialized from a queue, routed by a generic endpoint), push it with `PushObjectAsync`. Conduit takes the response type from the `IRequest<TResponse>` the request implements:
