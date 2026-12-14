@@ -168,18 +168,34 @@ public class Conduit(IServiceProvider provider) : IConduit
         {
             ThrowCollapsed(aggregate, typeName, cancellationToken);
         }
+        catch (OutletFailedException failure) when (cancellationToken.IsCancellationRequested)
+        {
+            throw new OutletCancelledException(
+                $"Publish of {typeName} was cancelled, and an outlet failed: {failure.Message}",
+                failure.InnerException ?? failure, cancellationToken);
+        }
     }
 
     /// <summary>
     /// Turns several outlet failures from a concurrent manifold into the one exception the caller sees (ADR-0027):
-    /// caller cancellation if the publish was cancelled, the failure itself if there was only one, a Conduit
+    /// caller cancellation if the publish was cancelled (an <see cref="OutletCancelledException"/> if outlets also failed),
+    /// the failure itself if there was only one, a Conduit
     /// exception unwrapped, or one <see cref="OutletFailedException"/> holding every original exception.
     /// </summary>
     private static void ThrowCollapsed(AggregateException aggregate, string typeName, CancellationToken cancellationToken)
     {
         var failures = aggregate.Flatten().InnerExceptions;
-        if (cancellationToken.IsCancellationRequested && failures.Any(e => e is OperationCanceledException))
-            throw new OperationCanceledException(cancellationToken);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            // The caller cancelled: report a cancellation, carrying any outlet failures that weren't cancellations.
+            var real = failures.Where(e => e is not OperationCanceledException).ToArray();
+            if (real.Length == 0) throw new OperationCanceledException(cancellationToken);
+            var lost = Originals(real).ToArray();
+            throw new OutletCancelledException(
+                $"Publish of {typeName} was cancelled, and {real.Length} outlet(s) failed",
+                lost.Length == 1 ? lost[0] : new AggregateException(lost), cancellationToken);
+        }
+
         if (failures.Count == 1)
             ExceptionDispatchInfo.Capture(failures[0]).Throw();
 
@@ -187,10 +203,13 @@ public class Conduit(IServiceProvider provider) : IConduit
         if (passthrough is not null)
             ExceptionDispatchInfo.Capture(passthrough).Throw();
 
-        var originals = failures.Select(e => e is OutletFailedException { InnerException: { } original } ? original : e);
         throw new OutletFailedException(
-            $"{failures.Count} outlets failed for notification {typeName}", new AggregateException(originals));
+            $"{failures.Count} outlets failed for notification {typeName}", new AggregateException(Originals(failures)));
     }
+
+    /// <summary>The exceptions the outlets themselves threw, with Conduit's wrapping removed.</summary>
+    private static IEnumerable<Exception> Originals(IEnumerable<Exception> failures)
+        => failures.Select(e => e is OutletFailedException { InnerException: { } original } ? original : e);
 
     private static readonly ConcurrentDictionary<Type, Func<object, object, CancellationToken, Task>> OutletInvokers = new();
 

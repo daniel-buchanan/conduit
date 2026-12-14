@@ -10,6 +10,7 @@ public sealed class ConcurrentManifold : IManifold
     /// <inheritdoc/>
     public async Task DistributeAsync(IReadOnlyList<OutletRun> outlets, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var all = Task.WhenAll(outlets.Select(outlet => outlet.RunAsync(cancellationToken)));
         try
         {
