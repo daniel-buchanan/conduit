@@ -51,6 +51,19 @@ public class PublishCancellationTests
         }
     }
 
+    public static readonly StageFailedException ConduitFailure = new("inner push failed");
+
+    /// <summary>Cancels the publish's token, then fails with one of Conduit's own exceptions.</summary>
+    public class CancelThenConduitFailureOutlet(Trace trace) : IOutlet<OrderShipped>
+    {
+        public async Task HandleAsync(OrderShipped notification, CancellationToken cancellationToken)
+        {
+            await Task.Yield();
+            trace.Source.Cancel();
+            throw ConduitFailure;
+        }
+    }
+
     /// <summary>Waits for the token to be cancelled, then fails with something other than cancellation.</summary>
     public class FailAfterCancelOutlet(Trace trace) : IOutlet<OrderShipped>
     {
@@ -178,5 +191,36 @@ public class PublishCancellationTests
         Assert.Equal(2, aggregate.InnerExceptions.Count);
         Assert.Contains(Boom, aggregate.InnerExceptions);
         Assert.Contains(BoomB, aggregate.InnerExceptions);
+    }
+
+    [Fact]
+    public async Task SequentialManifold_Should_Report_A_Conduit_Exception_After_Cancellation_As_OutletCancelledException()
+    {
+        // Arrange
+        var (conduit, trace) = Build(c => c.RegisterOutlet<OrderShipped, CancelThenConduitFailureOutlet>());
+
+        // Act
+        var exception = await Assert.ThrowsAsync<OutletCancelledException>(
+            () => conduit.PublishAsync(new OrderShipped(), trace.Source.Token));
+
+        // Assert: the same as the concurrent manifold, so the manifold choice doesn't change what the caller sees.
+        Assert.Same(ConduitFailure, exception.InnerException);
+    }
+
+    [Fact]
+    public async Task ConcurrentManifold_Should_Report_A_Conduit_Exception_After_Cancellation_As_OutletCancelledException()
+    {
+        // Arrange
+        var (conduit, trace) = Build(c => c
+            .UseManifold<ConcurrentManifold>()
+            .RegisterOutlet<OrderShipped, CancelThenConduitFailureOutlet>()
+            .RegisterOutlet<OrderShipped, ObservingOutlet>());
+
+        // Act
+        var exception = await Assert.ThrowsAsync<OutletCancelledException>(
+            () => conduit.PublishAsync(new OrderShipped(), trace.Source.Token));
+
+        // Assert
+        Assert.Same(ConduitFailure, exception.InnerException);
     }
 }

@@ -168,12 +168,32 @@ public class Conduit(IServiceProvider provider) : IConduit
         {
             ThrowCollapsed(aggregate, typeName, cancellationToken);
         }
-        catch (OutletFailedException failure) when (cancellationToken.IsCancellationRequested)
+        catch (Exception failure) when (cancellationToken.IsCancellationRequested && failure is not OperationCanceledException)
         {
-            throw new OutletCancelledException(
-                $"Publish of {typeName} was cancelled, and an outlet failed: {failure.Message}",
-                failure.InnerException ?? failure, cancellationToken);
+            // A sequential run's failure after the caller cancelled, Conduit exceptions included, as ThrowCollapsed
+            // does for a concurrent run, so the manifold choice doesn't change what the caller sees.
+            throw Cancelled(typeName, [failure], cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// What the caller sees once they cancelled: the cancellation, or an <see cref="OutletCancelledException"/>
+    /// carrying every outlet failure that wasn't itself a cancellation.
+    /// </summary>
+    private static OperationCanceledException Cancelled(
+        string typeName, IEnumerable<Exception> failures, CancellationToken cancellationToken)
+    {
+        var outletFailures = Originals(failures.Where(e => e is not OperationCanceledException)).ToArray();
+        return outletFailures.Length switch
+        {
+            0 => new OperationCanceledException(cancellationToken),
+            1 => new OutletCancelledException(
+                $"Publish of {typeName} was cancelled, and an outlet failed: {outletFailures[0].Message}",
+                outletFailures[0], cancellationToken),
+            _ => new OutletCancelledException(
+                $"Publish of {typeName} was cancelled, and {outletFailures.Length} outlets failed",
+                new AggregateException(outletFailures), cancellationToken),
+        };
     }
 
     /// <summary>
@@ -186,15 +206,7 @@ public class Conduit(IServiceProvider provider) : IConduit
     {
         var failures = aggregate.Flatten().InnerExceptions;
         if (cancellationToken.IsCancellationRequested)
-        {
-            // The caller cancelled: report a cancellation, carrying any outlet failures that weren't cancellations.
-            var real = failures.Where(e => e is not OperationCanceledException).ToArray();
-            if (real.Length == 0) throw new OperationCanceledException(cancellationToken);
-            var lost = Originals(real).ToArray();
-            throw new OutletCancelledException(
-                $"Publish of {typeName} was cancelled, and {real.Length} outlet(s) failed",
-                lost.Length == 1 ? lost[0] : new AggregateException(lost), cancellationToken);
-        }
+            throw Cancelled(typeName, failures, cancellationToken);
 
         if (failures.Count == 1)
             ExceptionDispatchInfo.Capture(failures[0]).Throw();
