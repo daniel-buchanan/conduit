@@ -86,4 +86,14 @@ The pipe-level effect of a `RequestExceptionHandler`/`StageExceptionHandler` cal
 _Avoid_: "abort"/"cancel" — unrelated to `CancellationToken`.
 
 **Notification**:
-Not yet implemented. A future one-event-to-many-handlers concept (MediatR's `INotification`/`Publish`), distinct from the strict 1:1 `Pipe`. Known gap, not yet designed — when it lands, its vocabulary must not collide with `Pipe`/`Stage`.
+A one-event-to-many-outlets message (`INotification`), published with `IConduit.PublishAsync`. Unlike a `Request`, it has no response, goes to any number of `Outlet`s (including none), and never passes through a `Pipe` or its `Stage`s or `Valve`s ([ADR-0027](docs/adr/0027-notifications-publish-to-outlets-found-by-notification-type.md)).
+_Avoid_: Event (too broad), message.
+
+**Outlet**:
+Receives a published `Notification` (`IOutlet<TNotification>`). An outlet for a base class or interface, including `INotification` itself, also receives every notification derived from it. Conduit's equivalent of MediatR's `INotificationHandler`.
+_Avoid_: Notification handler, subscriber.
+
+**Manifold**:
+Decides how a publish runs its `Outlet`s (`IManifold`): `SequentialManifold` (the default) one after another, or `ConcurrentManifold` all at once. Conduit's equivalent of MediatR's `INotificationPublisher`.
+_Avoid_: Notification publisher, publisher, publish strategy.
+

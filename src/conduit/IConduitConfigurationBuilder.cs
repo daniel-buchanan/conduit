@@ -107,4 +107,15 @@ public interface IConduitConfigurationBuilder
     /// <typeparam name="TLocator">A type from the assembly to scan for pipes.</typeparam>
     /// <returns>The current configuration builder instance.</returns>
     IConduitConfigurationBuilder RegisterPipesFromAssemblyContaining<TLocator>();
+
+    /// <summary>
+    /// Registers an outlet for a notification type, as scoped. Registering the same outlet for the same notification
+    /// type again does nothing, so it runs once (ADR-0027).
+    /// </summary>
+    /// <typeparam name="TNotification">The notification type the outlet accepts.</typeparam>
+    /// <typeparam name="TOutlet">The outlet type.</typeparam>
+    /// <returns>The current configuration builder instance.</returns>
+    IConduitConfigurationBuilder RegisterOutlet<TNotification, TOutlet>()
+        where TNotification : INotification
+        where TOutlet : class, IOutlet<TNotification>;
 }

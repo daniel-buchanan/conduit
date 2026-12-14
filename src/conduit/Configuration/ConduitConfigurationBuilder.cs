@@ -17,6 +17,7 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
     private readonly DefaultPipeConfiguration _defaultPipeConfiguration = new();
     private readonly List<ServiceDescriptor> _descriptors = new();
     private readonly List<Type> _valves = new();
+    private readonly List<ServiceDescriptor> _outlets = new();
     private readonly PipeConfigurationRegistry _pipeConfigurationRegistry = new();
 
     /// <summary>
@@ -54,6 +55,8 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
         services.AddRange(_descriptors.ToArray());
         // TryAdd: keep a lifetime the caller already chose for a valve, and register a valve used twice once.
         services.TryAdd(_valves.Select(valve => new ServiceDescriptor(valve, valve, ServiceLifetime.Transient)));
+        // TryAddEnumerable: the same outlet for the same notification type registers, and runs, once (ADR-0027).
+        services.TryAddEnumerable(_outlets);
         services.AddSingleton(_defaultPipeConfiguration);
 
         _pipeConfigurationRegistry.Lock();
@@ -203,6 +206,15 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
         }
 
         AddDescriptors(descriptors);
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public IConduitConfigurationBuilder RegisterOutlet<TNotification, TOutlet>()
+        where TNotification : INotification
+        where TOutlet : class, IOutlet<TNotification>
+    {
+        _outlets.Add(ServiceDescriptor.Scoped(typeof(IOutlet<TNotification>), typeof(TOutlet)));
         return this;
     }
 }

@@ -1,7 +1,11 @@
+using System.Collections.Concurrent;
 using System.Reflection;
 using conduit.common;
 using conduit.Exceptions;
+using conduit.logging;
+using conduit.Notifications;
 using conduit.Pipes;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace conduit;
 
@@ -100,4 +104,62 @@ public class Conduit(IServiceProvider provider) : IConduit
         var result = await ((Task<T?>)method?.Invoke(pipe, [request, cancellationToken])!)!;
         return result;
     }
+
+    /// <inheritdoc/>
+    public async Task PublishAsync<TNotification>(TNotification notification, CancellationToken cancellationToken = default)
+        where TNotification : INotification
+        => await PublishCoreAsync(notification, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task PublishObjectAsync(object notification, CancellationToken cancellationToken = default)
+        => await PublishCoreAsync(notification, cancellationToken);
+
+    /// <summary>
+    /// Runs every outlet for the notification's runtime type through the registered <see cref="IManifold"/>.
+    /// Async, so an invalid notification faults the returned task rather than throwing from the call.
+    /// </summary>
+    private async Task PublishCoreAsync(object? notification, CancellationToken cancellationToken)
+    {
+        if (notification is null) throw new ArgumentNullException(nameof(notification));
+        if (notification is not INotification)
+            throw new ArgumentException(
+                $"{notification.GetType().GetGenericName()} must implement INotification to be published.", nameof(notification));
+
+        var logger = provider.GetRequiredService<ILog>();
+        var publishId = Guid.NewGuid();
+        var type = notification.GetType();
+        var typeName = type.GetGenericName();
+
+        var runs = new List<OutletRun>();
+        var run = OutletInvoker(type);
+        foreach (var outlet in provider.GetServices(typeof(IOutlet<>).MakeGenericType(type)).OfType<object>())
+        {
+            var outletName = outlet.GetType().GetGenericName();
+            runs.Add(new OutletRun(outlet, token =>
+            {
+                logger.Debug($"[{publishId}] {outletName} :: Running outlet for {typeName}");
+                return run(outlet, notification, token);
+            }));
+        }
+
+        logger.Debug($"[{publishId}] Publishing {typeName} to {runs.Count} outlet(s)");
+        await provider.GetRequiredService<IManifold>().DistributeAsync(runs, cancellationToken);
+    }
+
+    private static readonly ConcurrentDictionary<Type, Func<object, object, CancellationToken, Task>> OutletInvokers = new();
+
+    /// <summary>
+    /// A delegate that calls <c>IOutlet&lt;N&gt;.HandleAsync</c> on an outlet resolved as <c>object</c>. A delegate, not
+    /// <see cref="MethodBase.Invoke(object, object[])"/>, so an outlet's exception isn't wrapped in a
+    /// <see cref="TargetInvocationException"/>.
+    /// </summary>
+    private static Func<object, object, CancellationToken, Task> OutletInvoker(Type notificationType)
+        => OutletInvokers.GetOrAdd(notificationType, n => (Func<object, object, CancellationToken, Task>)typeof(Conduit)
+            .GetMethod(nameof(RunOutlet), BindingFlags.NonPublic | BindingFlags.Static)!
+            .MakeGenericMethod(n)
+            .CreateDelegate(typeof(Func<object, object, CancellationToken, Task>)));
+
+    private static Task RunOutlet<TNotification>(object outlet, object notification, CancellationToken cancellationToken)
+        where TNotification : INotification
+        => ((IOutlet<TNotification>)outlet).HandleAsync((TNotification)notification, cancellationToken);
 }

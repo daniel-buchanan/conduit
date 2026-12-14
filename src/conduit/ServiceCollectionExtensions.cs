@@ -1,6 +1,7 @@
 using conduit.common;
 using conduit.Configuration;
 using conduit.logging;
+using conduit.Notifications;
 using conduit.Pipes;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -27,6 +28,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IEnvironment, EnvironmentImpl>();
         services.AddSingleton<IPipeConfigurationRegistry, PipeConfigurationRegistry>();
         services.AddTransient<IPipeFactory, PipeFactory>();
+        services.AddSingleton<IManifold, SequentialManifold>();
         return services;
     }
 
