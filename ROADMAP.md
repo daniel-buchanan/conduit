@@ -6,12 +6,6 @@ Policy: an item stays listed here until implemented. Once built, remove its entr
 
 ## Priority order
 
-### 2. Split `IConduit` into push and publish interfaces
-
-MediatR's `IMediator` is `ISender` (send) plus `IPublisher` (publish), so a consumer can depend on just the one it needs. Conduit's `IConduit` carries both `PushAsync` and `PublishAsync` (ADR-0027). Research §3.11.
-
-**Status**: follow-on from notifications, which landed 2026-12-14. Small, and breaking for anything that implements `IConduit` itself.
-
 ### 3. Streaming requests and stream behaviors
 
 MediatR's `IStreamRequest<TResponse>`/`IStreamRequestHandler` returning `IAsyncEnumerable<TResponse>`, plus `IStreamPipelineBehavior` wrapping them. Zero references to `IAsyncEnumerable` anywhere in Conduit's `src/`. Research §3.13–3.14.
@@ -84,5 +78,6 @@ MediatR registers behaviors through `AddBehavior` (4 overloads, generic and `Typ
 
 - **Pre/post-processors** — Conduit's default pre-execution stages (`AddDefaultPreExecutionStage`) cover MediatR's `IRequestPreProcessor`. A response-aware stage after the handler (`ResponseAwarePipeStage<,>`, ADR-0025) covers `IRequestPostProcessor`.
 - **Assembly scanning / auto-registration** — `RegisterHandlersFromAssemblyContaining`, `RegisterExceptionHandlersFromAssemblyContaining`, `RegisterPipesFromAssemblyContaining`, `RegisterOutletsFromAssemblyContaining` and `AddValidation()`'s app-domain scan cover `AddMediatR`'s scan. Missing scan inputs and filters are item 9.
+- **`ISender` / `IPublisher` / `IMediator`** — `IPump`, `ISprinkler` and `IConduit`, which is both (ADR-0029).
 - **Notifications** — `INotification`, `IOutlet<T>` and `PublishAsync`/`PublishObjectAsync`, with `SequentialManifold`/`ConcurrentManifold` and base-type outlets, cover `INotification`/`Publish` and `INotificationPublisher` (ADR-0027).
 - **Deliberate divergences** — void requests as `IRequest<Unit>` and invariant `IRequest<T>` (ADR-0024), `PushObjectAsync` as a separate strict method (ADR-0023), wrapping unhandled exceptions in `StageFailedException` (ADR-0004), and the transient `IConduit` (ADR-0017). Each is recorded in its ADR; see the research's verdict table for the full list.

@@ -76,6 +76,8 @@ Every request, typed or void, implements `IBaseRequest`.
 
 `IConduit` is transient and resolves pipes and handlers from the scope it was resolved in. Inject it into controllers or other scoped services; from a singleton (e.g. a `BackgroundService`), create a scope and resolve `IConduit` from it ([ADR-0017](docs/adr/0017-conduit-resolves-pipes-from-the-callers-scope.md)).
 
+Code that only pushes can depend on `IPump`, and code that only publishes on `ISprinkler`; `IConduit` is both, and all three are registered ([ADR-0029](docs/adr/0029-iconduit-splits-into-ipump-and-isprinkler.md)). They're Conduit's equivalents of MediatR's `ISender` and `IPublisher`.
+
 ## Valves
 
 A valve wraps a pipe's handler, onion-style: code before and after it, reading or replacing its response, skipping it, or giving it a different cancellation token. It's Conduit's equivalent of MediatR's `IPipelineBehavior`. A valve receives `Downstream<TResponse>`, the rest of the handler step, and calls it to let the request flow on.
