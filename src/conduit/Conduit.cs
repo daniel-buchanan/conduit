@@ -137,10 +137,23 @@ public class Conduit(IServiceProvider provider) : IConduit
             foreach (var outlet in provider.GetServices(typeof(IOutlet<>).MakeGenericType(level)).OfType<object>())
             {
                 var outletName = outlet.GetType().GetGenericName();
-                runs.Add(new OutletRun(outlet, token =>
+                runs.Add(new OutletRun(outlet, async token =>
                 {
                     logger.Debug($"[{publishId}] {outletName} :: Running outlet for {typeName}");
-                    return run(outlet, notification, token);
+                    try
+                    {
+                        await run(outlet, notification, token);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception e)
+                    {
+                        logger.Error($"[{publishId}] {outletName} :: Outlet failed for {typeName}", e);
+                        if (e is IPassthroughException) throw;
+                        throw new OutletFailedException($"Outlet {outletName} failed for notification {typeName}: {e.Message}", e);
+                    }
                 }));
             }
         }
