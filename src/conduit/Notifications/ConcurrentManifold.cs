@@ -1,7 +1,9 @@
 namespace conduit.Notifications;
 
 /// <summary>
-/// Starts every outlet, then waits for them all. MediatR's <c>TaskWhenAllPublisher</c>.
+/// Starts every outlet, then waits for them all. MediatR's <c>TaskWhenAllPublisher</c>. The outlets share the
+/// caller's scope, so a scoped service that doesn't allow parallel use, such as an EF Core <c>DbContext</c>, fails
+/// when two outlets use it at once.
 /// </summary>
 public sealed class ConcurrentManifold : IManifold
 {
