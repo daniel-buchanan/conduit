@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Xunit;
 
-namespace conduit.tests.Configuration;
+namespace conduit.tests;
 
 public class AddConduitTwiceTests
 {
