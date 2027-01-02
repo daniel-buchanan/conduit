@@ -102,4 +102,48 @@ public class ConduitValidationExceptionHandlerTests
         // Assert
         await Assert.ThrowsAsync<InvalidOperationException>(act);
     }
+
+    [Fact]
+    public async Task InvokeAsync_Should_Leave_A_Successful_Response_Untouched()
+    {
+        // Arrange
+        var context = CreateContext();
+        var called = false;
+        RequestDelegate next = ctx =>
+        {
+            called = true;
+            ctx.Response.StatusCode = StatusCodes.Status204NoContent;
+            return Task.CompletedTask;
+        };
+        var handler = new ConduitValidationExceptionHandler(next);
+
+        // Act
+        await handler.InvokeAsync(context);
+
+        // Assert
+        Assert.True(called);
+        Assert.Equal(StatusCodes.Status204NoContent, context.Response.StatusCode);
+        Assert.Equal(0, context.Response.Body.Length);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_Should_Handle_An_Exception_Thrown_After_An_Await()
+    {
+        // Arrange: a real endpoint fails asynchronously, so the exception surfaces from the awaited task,
+        // not from the call to next itself.
+        var context = CreateContext();
+        var validationResult = ValidationResult.WithFailure(new object(), [new ValidationError("Name", "Name is required.")]);
+        RequestDelegate next = async _ =>
+        {
+            await Task.Yield();
+            throw new ValidationFailedException(validationResult);
+        };
+        var handler = new ConduitValidationExceptionHandler(next);
+
+        // Act
+        await handler.InvokeAsync(context);
+
+        // Assert
+        Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
+    }
 }

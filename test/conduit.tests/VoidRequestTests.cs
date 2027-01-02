@@ -142,4 +142,19 @@ public class VoidRequestTests
 
         Assert.Equal(new[] { "e" }, done.Names);
     }
+
+    [Fact]
+    public async Task A_Void_Handler_Called_Directly_Through_IRequestHandler_Returns_Unit()
+    {
+        // Arrange: code outside a pipe, such as a test or a decorator, may call the handler by its interface.
+        var done = new DoneThings();
+        IRequestHandler<DoThing, Unit> handler = new DoThingHandler(new Mock<ILog>().Object, done);
+
+        // Act
+        var result = await handler.HandleAsync(new DoThing { Name = "direct" }, CancellationToken.None);
+
+        // Assert
+        Assert.Same(Unit.Value, result);
+        Assert.Equal(new[] { "direct" }, done.Names);
+    }
 }
