@@ -14,3 +14,5 @@ Skipping applies only to constraint violations. Misconfigurations still fail lou
 A `THandler` constraint is checked against `IRequestHandler<TRequest, TResponse>`, because that is what a `RegisterHandler` pipe closes `THandler` over, not the concrete handler type. A constraint naming a marker on the concrete handler therefore never matches.
 
 MediatR 14.3 also closes open behaviors that have nested or extra type parameters by inferring them from constraints. Conduit still maps type parameters by position; that is tracked in `ROADMAP.md`.
+
+One exception: a reference-type constraint on the response type parameter fails the pipe build on a value-type pipe instead of skipping the stage ([ADR-0031](0031-responses-may-be-value-types-and-presence-is-explicit.md)).
