@@ -17,7 +17,6 @@ public class Conduit(IServiceProvider provider) : IConduit
     public async Task<TResponse?> PushAsync<TResponse>(
         IRequest<TResponse> request, 
         CancellationToken cancellationToken = default)
-        where TResponse : class
         => await PushInternalAsync<TResponse, TResponse>(
             nameof(IPipe<IRequest<TResponse>,TResponse>.PushAsync), 
             request,
@@ -26,7 +25,7 @@ public class Conduit(IServiceProvider provider) : IConduit
     /// <inheritdoc/>
     public async Task<DebugResult<TResponse?>> PushWithDebugAsync<TResponse>(
         IRequest<TResponse> request, 
-        CancellationToken cancellationToken = default) where TResponse : class 
+        CancellationToken cancellationToken = default)
         => (await PushInternalAsync<DebugResult<TResponse>, TResponse>(
             nameof(IPipe<IRequest<TResponse>,TResponse>.PushWithDebugAsync), 
             request,
@@ -70,13 +69,11 @@ public class Conduit(IServiceProvider provider) : IConduit
     private async Task<object?> PushAsObjectAsync<TResponse>(
         IRequest<TResponse> request,
         CancellationToken cancellationToken)
-        where TResponse : class
         => await PushAsync(request, cancellationToken);
 
     private async Task<DebugResult<object?>> PushWithDebugAsObjectAsync<TResponse>(
         IRequest<TResponse> request,
         CancellationToken cancellationToken)
-        where TResponse : class
     {
         var result = await PushWithDebugAsync(request, cancellationToken);
         return new DebugResult<object?>(result.Response, result.OverallDurationMs, result.Metrics, result.ShortCircuited);
@@ -86,7 +83,6 @@ public class Conduit(IServiceProvider provider) : IConduit
         string pushMethod, 
         IRequest<TResponse> request, 
         CancellationToken cancellationToken = default)
-        where TResponse : class
     {
         if (request is null) throw new ArgumentNullException(nameof(request));
 

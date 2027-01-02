@@ -10,7 +10,6 @@ namespace conduit.Pipes.Stages;
 /// <param name="logger">The logger instance to be used by the stage.</param>
 public abstract class PipeStage<TRequest, TResponse>(ILog logger) : 
     IPipeStage<TRequest, TResponse>
-    where TResponse : class
     where TRequest : class, IRequest<TResponse>
 {
     /// <summary>

@@ -27,7 +27,6 @@ public class PipeConfigurationRegistry : IPipeConfigurationRegistry
     /// <exception cref="InvalidOperationException">Thrown if the registry has already been locked (see <see cref="Lock"/>).</exception>
     public void Add<TRequest, TResponse>(PipeDescriptor descriptor)
         where TRequest : class, IRequest<TResponse>
-        where TResponse : class
         => Add(descriptor);
 
     /// <summary>
@@ -57,7 +56,6 @@ public class PipeConfigurationRegistry : IPipeConfigurationRegistry
     /// <returns>The registered pipe descriptor, or null if not found.</returns>
     public PipeDescriptor? Get<TRequest, TResponse>()
         where TRequest : class, IRequest<TResponse>
-        where TResponse : class
         => Get(typeof(TRequest), typeof(TResponse));
 
     /// <summary>

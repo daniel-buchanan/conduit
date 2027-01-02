@@ -12,6 +12,5 @@ public interface IPipeFactory
     /// <typeparam name="TResponse">The response type.</typeparam>
     /// <returns>The constructed pipe.</returns>
     IPipe<TRequest, TResponse> Create<TRequest, TResponse>()
-        where TResponse : class
         where TRequest : class, IRequest<TResponse>;
 }

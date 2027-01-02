@@ -57,7 +57,7 @@ public class PipeEdgeCaseTests
 
     public class PassingValve : IValve<EdgeRequest, EdgeResponse>
     {
-        public Task<EdgeResponse?> ExecuteAsync(EdgeRequest request, Downstream<EdgeResponse> downstream, CancellationToken cancellationToken)
+        public Task<Optional<EdgeResponse>> ExecuteAsync(EdgeRequest request, Downstream<EdgeResponse> downstream, CancellationToken cancellationToken)
             => downstream();
     }
 
@@ -66,9 +66,9 @@ public class PipeEdgeCaseTests
         public EdgeResponse? Seen { get; private set; } = new() { Value = "not called" };
 
         protected override Task<StageResult<EdgeRequest, EdgeResponse>> ExecuteInternalAsync(
-            Guid instanceId, EdgeRequest request, EdgeResponse? currentResponse, CancellationToken cancellationToken)
+            Guid instanceId, EdgeRequest request, Optional<EdgeResponse> currentResponse, CancellationToken cancellationToken)
         {
-            Seen = currentResponse;
+            Seen = currentResponse.HasValue ? currentResponse.Value : null;
             return Task.FromResult(StageResult.WithIndeterminateResult<EdgeRequest, EdgeResponse>(GetType()));
         }
     }

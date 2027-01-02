@@ -87,9 +87,8 @@ An open generic valve is closed over each pipe's request and response types, so 
 ```csharp
 public class TimingValve<TRequest, TResponse>(ILog logger) : IValve<TRequest, TResponse>
     where TRequest : class, IRequest<TResponse>
-    where TResponse : class
 {
-    public async Task<TResponse?> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken)
+    public async Task<Optional<TResponse>> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken)
     {
         var timer = Stopwatch.StartNew();
         var response = await downstream(); // no token: the handler gets the push's token
@@ -104,14 +103,14 @@ A closed valve fits one request/response pair. This one skips the handler on a c
 ```csharp
 public class GreetingCacheValve(IMemoryCache cache) : IValve<GetGreeting, GreetingResponse>
 {
-    public async Task<GreetingResponse?> ExecuteAsync(GetGreeting request, Downstream<GreetingResponse> downstream, CancellationToken cancellationToken)
+    public async Task<Optional<GreetingResponse>> ExecuteAsync(GetGreeting request, Downstream<GreetingResponse> downstream, CancellationToken cancellationToken)
     {
         if (cache.TryGetValue(request.Name, out GreetingResponse? cached))
             return cached; // handler skipped
 
         var response = await downstream();
-        if (response is not null)
-            cache.Set(request.Name, response, TimeSpan.FromMinutes(5));
+        if (response.HasValue)
+            cache.Set(request.Name, response.Value, TimeSpan.FromMinutes(5));
         return response;
     }
 }
@@ -132,7 +131,7 @@ services.AddConduit(config =>
 
 The first valve added is the outermost. An open generic valve must take exactly `(TRequest, TResponse)`, in that order, and is skipped on pipes whose types don't satisfy its constraints. A closed valve applies only to its own request/response pair. `AddValve` registers the valve as transient unless you've already registered it.
 
-Valves wrap only the handler. Pre- and post-execution stages stay a flat sequence outside them, so post stages still run when a valve skips the handler. To skip it, return without calling `downstream`, and return null for no response. An exception thrown by a valve counts as a handler exception, so `IRequestExceptionHandler` sees it. Calling `downstream` twice runs the handler twice. See [ADR-0026](docs/adr/0026-valves-wrap-the-handler-and-stages-stay-flat.md).
+Valves wrap only the handler. Pre- and post-execution stages stay a flat sequence outside them, so post stages still run when a valve skips the handler. To skip it, return without calling `downstream`, and return `Optional<TResponse>.None` for no response. `Downstream` and a valve return `Optional<TResponse>`, so a value-type response such as `0` is never mistaken for no response; a response converts to it implicitly, and a null reference converts to `None` (ADR-0031). An exception thrown by a valve counts as a handler exception, so `IRequestExceptionHandler` sees it. Calling `downstream` twice runs the handler twice. See [ADR-0026](docs/adr/0026-valves-wrap-the-handler-and-stages-stay-flat.md).
 
 ## Notifications
 

@@ -41,7 +41,6 @@ public class DefaultPipeConfiguration
 /// <param name="excludeValidation">Whether to skip default stages that implement <see cref="IValidationPipeStage"/>.</param>
 public sealed class DefaultPipeConfiguration<TRequest, TResponse, THandler>(DefaultPipeConfiguration configuration, bool excludeValidation = false)
     where TRequest : class, IRequest<TResponse>
-    where TResponse : class
     where THandler : IRequestHandler<TRequest, TResponse>
 {
     /// <summary>

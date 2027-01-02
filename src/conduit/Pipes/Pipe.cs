@@ -16,7 +16,6 @@ public abstract class Pipe<TRequest, TResponse>(
     IServiceProvider provider,
     Type[]? valves = null) : IPipe<TRequest, TResponse> 
     where TRequest : class, IRequest<TResponse> 
-    where TResponse : class
 {
     /// <summary>
     /// Gets the logger instance used by this pipe.
@@ -38,24 +37,24 @@ public abstract class Pipe<TRequest, TResponse>(
     /// <param name="stageType">The stage to be executed.</param>
     /// <param name="stageTimer">The timer being used for getting stage metrics.</param>
     /// <param name="request">The request being processed.</param>
-    /// <param name="currentResponse">The response produced by earlier stages, or null if none has produced one.</param>
+    /// <param name="currentResponse">The response produced by earlier stages, or <see cref="Optional{T}.None"/> if none has produced one.</param>
     /// <param name="cancellationToken">A cancellation token.</param>
     /// <param name="withMetrics">Whether to provide metrics on the stage.</param>
     /// <returns>A record containing the Response, optionally the Metrics for the Stage, and whether execution short-circuited.</returns>
     /// <exception cref="StageNotFoundException">This exception will be thrown in the stage cannot be found.</exception>
-    protected async Task<(TResponse? Response, StageMetric? Metric, bool ShortCircuited)> ExecuteStage(
+    protected async Task<(Optional<TResponse> Response, StageMetric? Metric, bool ShortCircuited)> ExecuteStage(
         int index,
         Guid instanceId,
         Type stageType,
         Stopwatch? stageTimer,
         TRequest request,
-        TResponse? currentResponse,
+        Optional<TResponse> currentResponse,
         CancellationToken cancellationToken,
         bool withMetrics)
     {
         stageTimer?.Restart();
         StageMetric? metric = null;
-        TResponse? response = null;
+        Optional<TResponse> response;
 
         var stage = (IPipeStage<TRequest, TResponse>?)provider.GetService(stageType);
         var stageName = stageType.GetGenericName();
@@ -118,12 +117,12 @@ public abstract class Pipe<TRequest, TResponse>(
     /// Runs the handler stage inside its valves, outermost first. A valve that passes <c>default</c> as the token
     /// gives everything downstream the push's token.
     /// </summary>
-    private async Task<TResponse?> FlowThroughValves(
+    private async Task<Optional<TResponse>> FlowThroughValves(
         IValve<TRequest, TResponse>[] stageValves,
         IPipeStage<TRequest, TResponse> stage,
         Guid instanceId,
         TRequest request,
-        TResponse? currentResponse,
+        Optional<TResponse> currentResponse,
         CancellationToken cancellationToken)
     {
         Downstream<TResponse> downstream = async token =>
@@ -142,7 +141,7 @@ public abstract class Pipe<TRequest, TResponse>(
     }
 
     private static Task<StageResult<TRequest, TResponse>> InvokeStage(
-        IPipeStage<TRequest, TResponse> stage, Guid instanceId, TRequest request, TResponse? currentResponse, CancellationToken cancellationToken)
+        IPipeStage<TRequest, TResponse> stage, Guid instanceId, TRequest request, Optional<TResponse> currentResponse, CancellationToken cancellationToken)
         => stage is IResponseAwarePipeStage<TRequest, TResponse> responseAware
             ? responseAware.ExecuteAsync(instanceId, request, currentResponse, cancellationToken)
             : stage.ExecuteAsync(instanceId, request, cancellationToken);
@@ -152,15 +151,15 @@ public abstract class Pipe<TRequest, TResponse>(
     /// thrown one: rethrown (stack trace kept) so the caller's catch blocks apply cancellation, passthrough and
     /// exception-handler rules once.
     /// </summary>
-    private TResponse? Unwrap(TRequest request, StageResult<TRequest, TResponse> stageResponse)
+    private Optional<TResponse> Unwrap(TRequest request, StageResult<TRequest, TResponse> stageResponse)
     {
-        if (stageResponse.IsSuccessful) return stageResponse.Result;
+        if (stageResponse.IsSuccessful) return stageResponse.HasResult ? stageResponse.Result : Optional<TResponse>.None;
 
         if (stageResponse.ValidationErrors.Length == 0 && stageResponse.Exception is not null)
             ExceptionDispatchInfo.Capture(stageResponse.Exception).Throw();
 
         HandleUnsuccessfulResult(request, stageResponse);
-        return null; // unreachable: HandleUnsuccessfulResult always throws
+        return Optional<TResponse>.None; // unreachable: HandleUnsuccessfulResult always throws
     }
 
     private void HandleUnsuccessfulResult(TRequest request, StageResult<TRequest, TResponse> stageResponse)

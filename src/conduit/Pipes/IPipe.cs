@@ -11,7 +11,6 @@ public interface IPipe;
 /// <typeparam name="TRequest">The type of the request to be processed by the pipe.</typeparam>
 /// <typeparam name="TResponse">The type of the response produced by the pipe.</typeparam>
 public interface IPipe<in TRequest, TResponse> : IPipe
-    where TResponse : class
     where TRequest : class, IRequest<TResponse>
 {
     /// <summary>

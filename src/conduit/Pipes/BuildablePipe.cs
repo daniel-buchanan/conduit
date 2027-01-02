@@ -15,29 +15,28 @@ namespace conduit.Pipes;
 /// <param name="valves">The closed valve types that wrap the handler stage, outermost first.</param>
 public class BuildablePipe<TRequest, TResponse>(ILog logger, IServiceProvider serviceProvider, Type[] stages, Type[]? valves = null)
     : Pipe<TRequest, TResponse>(logger, serviceProvider, valves)
-    where TResponse : class
     where TRequest : class, IRequest<TResponse>
 {
     /// <inheritdoc/>
     public override async Task<TResponse?> PushAsync(TRequest request, CancellationToken cancellationToken = default)
     {
         var result = await PushInternalAsync(request, withMetrics: false, cancellationToken);
-        return result.Response;
+        return ValueOrDefault(result.Response);
     }
 
     /// <inheritdoc/>
     public override async Task<DebugResult<TResponse?>> PushWithDebugAsync(TRequest request, CancellationToken cancellationToken = default)
     {
         var result = await PushInternalAsync(request, withMetrics: true, cancellationToken);
-        return new DebugResult<TResponse?>(result.Response, result.OverallDurationMs!.Value, result.Metrics!, result.ShortCircuited);
+        return new DebugResult<TResponse?>(ValueOrDefault(result.Response), result.OverallDurationMs!.Value, result.Metrics!, result.ShortCircuited);
     }
 
-    private async Task<(TResponse? Response, long? OverallDurationMs, StageMetric[]? Metrics, bool ShortCircuited)> PushInternalAsync(
+    private async Task<(Optional<TResponse> Response, long? OverallDurationMs, StageMetric[]? Metrics, bool ShortCircuited)> PushInternalAsync(
         TRequest request,
         bool withMetrics,
         CancellationToken cancellationToken = default)
     {
-        TResponse? response = null;
+        var response = Optional<TResponse>.None;
         StageMetric[]? metrics = null;
         Stopwatch? overallTimer = null;
         Stopwatch? stageTimer = null;
@@ -57,10 +56,10 @@ public class BuildablePipe<TRequest, TResponse>(ILog logger, IServiceProvider se
             var result = await ExecuteStage(i, instanceId, stages[i], stageTimer, request, response, cancellationToken, withMetrics);
             metrics?[i] = result.Metric!;
 
-            if (response is not null && result.Response is not null && !Equals(response, result.Response))
+            if (response.HasValue && result.Response.HasValue && !Equals(response.Value, result.Response.Value))
                 Logger.Verbose($"[{instanceId}] {stages[i].GetGenericName()} :: Stage response overrode previous stage's response.");
 
-            response = result.Response ?? response;
+            if (result.Response.HasValue) response = result.Response;
 
             if (result.ShortCircuited)
             {
@@ -76,4 +75,6 @@ public class BuildablePipe<TRequest, TResponse>(ILog logger, IServiceProvider se
 
         return (response, overallTimer?.ElapsedMilliseconds, metrics, shortCircuited);
     }
+
+    private static TResponse? ValueOrDefault(Optional<TResponse> response) => response.HasValue ? response.Value : default;
 }

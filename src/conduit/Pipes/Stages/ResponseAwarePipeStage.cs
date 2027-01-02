@@ -11,7 +11,6 @@ namespace conduit.Pipes.Stages;
 /// <param name="logger">The logger instance to be used by the stage.</param>
 public abstract class ResponseAwarePipeStage<TRequest, TResponse>(ILog logger) :
     IResponseAwarePipeStage<TRequest, TResponse>
-    where TResponse : class
     where TRequest : class, IRequest<TResponse>
 {
     /// <summary>
@@ -24,17 +23,17 @@ public abstract class ResponseAwarePipeStage<TRequest, TResponse>(ILog logger) :
     /// </summary>
     /// <param name="instanceId">A unique identifier for the current pipe instance.</param>
     /// <param name="request">The request to process.</param>
-    /// <param name="currentResponse">The current response, or null if no earlier stage has produced one.</param>
+    /// <param name="currentResponse">The current response, or <see cref="Optional{T}.None"/> if no earlier stage has produced one.</param>
     /// <param name="cancellationToken">A cancellation token to observe while waiting for the task to complete.</param>
     /// <returns>A task that represents the asynchronous operation, returning the stage result.</returns>
     protected abstract Task<StageResult<TRequest, TResponse>> ExecuteInternalAsync(
-        Guid instanceId, TRequest request, TResponse? currentResponse, CancellationToken cancellationToken);
+        Guid instanceId, TRequest request, Optional<TResponse> currentResponse, CancellationToken cancellationToken);
 
     /// <inheritdoc/>
     public Task<StageResult<TRequest, TResponse>> ExecuteAsync(
         Guid instanceId,
         TRequest request,
-        TResponse? currentResponse,
+        Optional<TResponse> currentResponse,
         CancellationToken cancellationToken = default)
         => ExecuteInternalAsync(instanceId, request, currentResponse, cancellationToken);
 
@@ -44,5 +43,5 @@ public abstract class ResponseAwarePipeStage<TRequest, TResponse>(ILog logger) :
         Guid instanceId,
         TRequest request,
         CancellationToken cancellationToken)
-        => ExecuteInternalAsync(instanceId, request, null, cancellationToken);
+        => ExecuteInternalAsync(instanceId, request, Optional<TResponse>.None, cancellationToken);
 }

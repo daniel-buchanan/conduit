@@ -14,7 +14,6 @@ public interface IPipeStage;
 /// <typeparam name="TResponse">The type of the response produced by this stage.</typeparam>
 public interface IPipeStage<TRequest, TResponse> : IPipeStage
     where TRequest : class, IRequest<TResponse>
-    where TResponse: class
 {
     /// <summary>
     /// Executes the pipe stage asynchronously without a 'next' delegate. This is typically for terminal stages or stages that don't pass control further.

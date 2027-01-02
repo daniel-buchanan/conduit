@@ -10,7 +10,7 @@ public interface IBaseRequest;
 /// Represents a request that can be processed by the Conduit system.
 /// </summary>
 /// <typeparam name="TResult">The type of the result expected from the request.</typeparam>
-public interface IRequest<TResult> : IBaseRequest where TResult : class;
+public interface IRequest<TResult> : IBaseRequest;
 
 /// <summary>
 /// A request with no meaningful response. Pushed like any other request; its pipe's response type is

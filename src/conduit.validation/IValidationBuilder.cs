@@ -15,8 +15,7 @@ public interface IValidationBuilder
     /// <param name="validator">The validator instance to register.</param>
     /// <returns>The current validation builder instance for method chaining.</returns>
     IValidationBuilder WithValidatorFor<TRequest, TResponse>(IModelValidator<TRequest, TResponse> validator)
-        where TRequest : class, IRequest<TResponse>
-        where TResponse : class;
+        where TRequest : class, IRequest<TResponse>;
     
     /// <summary>
     /// Registers a validator type for a request and response type pair.
@@ -27,7 +26,6 @@ public interface IValidationBuilder
     /// <returns>The current validation builder instance for method chaining.</returns>
     IValidationBuilder WithValidatorFor<TRequest, TResponse, TModelValidator>()
         where TRequest : class, IRequest<TResponse>
-        where TResponse : class
         where TModelValidator : IModelValidator<TRequest, TResponse>;
 
     /// <summary>

@@ -11,7 +11,6 @@ namespace conduit.Configuration;
 public class ConduitPipeBuilder<TRequest, TResponse> 
     : IConduitPipeBuilder<TRequest, TResponse> 
     where TRequest : class, IRequest<TResponse>
-    where TResponse : class
 {
     private readonly PipeDescriptor<TRequest, TResponse> _descriptor = new();
 
