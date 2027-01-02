@@ -1,6 +1,5 @@
 using conduit.logging;
 using conduit.tests.Handlers;
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Xunit;
@@ -28,7 +27,7 @@ public class ConduitPushTests
         var response = await conduit.PushAsync(new TestRequest(), CancellationToken.None);
 
         // Assert
-        response.Should().NotBeNull();
+        Assert.NotNull(response);
     }
     
     [Fact]
@@ -53,7 +52,7 @@ public class ConduitPushTests
 
         var response = await _provider.GetRequiredService<IConduit>().PushObjectAsync(request);
 
-        response.Should().BeOfType<TestResponse>().Which.Value.Should().Be("hi");
+        Assert.Equal("hi", Assert.IsType<TestResponse>(response).Value);
     }
 
     [Fact]
@@ -63,8 +62,8 @@ public class ConduitPushTests
 
         var result = await _provider.GetRequiredService<IConduit>().PushObjectWithDebugAsync(request);
 
-        result.Response.Should().BeOfType<TestResponse>().Which.Value.Should().Be("hi");
-        result.Metrics.Should().NotBeEmpty();
+        Assert.Equal("hi", Assert.IsType<TestResponse>(result.Response).Value);
+        Assert.NotEmpty(result.Metrics);
     }
 
     [Fact]
@@ -72,8 +71,8 @@ public class ConduitPushTests
     {
         var conduit = _provider.GetRequiredService<IConduit>();
 
-        (await Assert.ThrowsAsync<ArgumentNullException>(() => conduit.PushObjectAsync(null!))).ParamName.Should().Be("request");
-        (await Assert.ThrowsAsync<ArgumentNullException>(() => conduit.PushObjectWithDebugAsync(null!))).ParamName.Should().Be("request");
+        Assert.Equal("request", (await Assert.ThrowsAsync<ArgumentNullException>(() => conduit.PushObjectAsync(null!))).ParamName);
+        Assert.Equal("request", (await Assert.ThrowsAsync<ArgumentNullException>(() => conduit.PushObjectWithDebugAsync(null!))).ParamName);
     }
 
     [Fact]
@@ -81,8 +80,8 @@ public class ConduitPushTests
     {
         var conduit = _provider.GetRequiredService<IConduit>();
 
-        conduit.PushObjectAsync(null!).IsFaulted.Should().BeTrue();
-        conduit.PushObjectWithDebugAsync("not a request").IsFaulted.Should().BeTrue();
+        Assert.True(conduit.PushObjectAsync(null!).IsFaulted);
+        Assert.True(conduit.PushObjectWithDebugAsync("not a request").IsFaulted);
     }
 
     [Fact]
@@ -90,7 +89,7 @@ public class ConduitPushTests
     {
         var conduit = _provider.GetRequiredService<IConduit>();
 
-        (await Assert.ThrowsAsync<ArgumentException>(() => conduit.PushObjectAsync("not a request"))).ParamName.Should().Be("request");
+        Assert.Equal("request", (await Assert.ThrowsAsync<ArgumentException>(() => conduit.PushObjectAsync("not a request"))).ParamName);
         await Assert.ThrowsAsync<ArgumentException>(() => conduit.PushObjectWithDebugAsync("not a request"));
     }
 
@@ -99,8 +98,8 @@ public class ConduitPushTests
     {
         var conduit = _provider.GetRequiredService<IConduit>();
 
-        (await Assert.ThrowsAsync<ArgumentException>(() => conduit.PushObjectAsync(new TwoResponseRequest())))
-            .Message.Should().Contain(nameof(TwoResponseRequest));
+        Assert.Contains(nameof(TwoResponseRequest),
+            (await Assert.ThrowsAsync<ArgumentException>(() => conduit.PushObjectAsync(new TwoResponseRequest()))).Message);
         await Assert.ThrowsAsync<ArgumentException>(() => conduit.PushObjectWithDebugAsync(new TwoResponseRequest()));
     }
 

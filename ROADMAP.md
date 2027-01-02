@@ -74,16 +74,6 @@ MediatR registers behaviors through `AddBehavior` (4 overloads, generic and `Typ
 
 **Related**: `AddValve` returns `IConduitConfigurationBuilder` so it chains, but its neighbours `AddDefaultPreExecutionStage` and `AddDefaultPostExecutionStage` return `void`. Make the default-stage methods return the builder too, in the same change that adds these overloads. It's a breaking change for any custom `IConduitConfigurationBuilder` implementation (ADR-0007).
 
-## Housekeeping
-
-Not MediatR gaps, and outside the ranking above.
-
-### Remove FluentAssertions from the tests
-
-[ADR-0030](docs/adr/0030-tests-assert-with-xunit-not-fluentassertions.md) makes xunit's `Assert` the only assertion style. The test files that still import `FluentAssertions` need their `.Should()` assertions rewritten with `Assert`. Then remove the `FluentAssertions` entries from `test/conduit.tests/conduit.tests.csproj` and `Directory.Packages.props`, and drop it from the test stack in `CLAUDE.md`.
-
-**Status**: added 2027-01-02. Small and mechanical. Can be done file by file, since the two styles can coexist until the last file is converted.
-
 ## Not gaps (parity already exists)
 
 - **Pre/post-processors** — Conduit's default pre-execution stages (`AddDefaultPreExecutionStage`) cover MediatR's `IRequestPreProcessor`. A response-aware stage after the handler (`ResponseAwarePipeStage<,>`, ADR-0025) covers `IRequestPostProcessor`.

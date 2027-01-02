@@ -2,7 +2,6 @@ using conduit.Exceptions;
 using conduit.logging;
 using conduit.tests.Handlers;
 using conduit.validation;
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Xunit;
@@ -37,7 +36,7 @@ public class ValidatorTests
         Func<Task> method = async () => await conduit.PushWithDebugAsync(testRequest, CancellationToken.None);
 
         // Assert
-        await method.Should().ThrowAsync<ValidationFailedException>();
+        await Assert.ThrowsAsync<ValidationFailedException>(method);
     }
     
 }

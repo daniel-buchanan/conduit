@@ -1,5 +1,4 @@
 using conduit.logging;
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Xunit;
@@ -51,7 +50,7 @@ public class ConduitLifetimeTests
 
         var act = () => PushInScope(scope);
 
-        await act.Should().NotThrowAsync();
+        Assert.Null(await Record.ExceptionAsync(act));
     }
 
     [Fact]
@@ -65,8 +64,8 @@ public class ConduitLifetimeTests
         var a2 = await PushInScope(scopeA);
         var b = await PushInScope(scopeB);
 
-        a1.Should().Be(scopeA.ServiceProvider.GetRequiredService<ScopeMarker>().Id);
-        a2.Should().Be(a1);
-        b.Should().NotBe(a1);
+        Assert.Equal(scopeA.ServiceProvider.GetRequiredService<ScopeMarker>().Id, a1);
+        Assert.Equal(a1, a2);
+        Assert.NotEqual(a1, b);
     }
 }

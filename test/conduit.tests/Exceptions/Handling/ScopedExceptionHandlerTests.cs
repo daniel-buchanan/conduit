@@ -1,6 +1,5 @@
 using conduit.Exceptions.Handling;
 using conduit.logging;
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Xunit;
@@ -68,7 +67,7 @@ public class ScopedExceptionHandlerTests
         var b = await scopeB.ServiceProvider.GetRequiredService<IConduit>().PushAsync(new ScopedFailureRequest());
 
         // Assert
-        a!.ScopeId.Should().Be(scopeA.ServiceProvider.GetRequiredService<ScopeMarker>().Id);
-        b!.ScopeId.Should().NotBe(a.ScopeId);
+        Assert.Equal(scopeA.ServiceProvider.GetRequiredService<ScopeMarker>().Id, a!.ScopeId);
+        Assert.NotEqual(a.ScopeId, b!.ScopeId);
     }
 }
