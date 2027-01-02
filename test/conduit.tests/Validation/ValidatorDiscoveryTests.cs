@@ -39,4 +39,17 @@ public class ValidatorDiscoveryTests
         Assert.Equal(byAssemblyDescriptors, byTypeDescriptors);
         Assert.NotEmpty(byTypeDescriptors);
     }
+
+    [Fact]
+    public void GetRequestResponseTypes_Should_Throw_A_Clear_Error_For_A_Type_With_No_Base_Type()
+    {
+        // Arrange: an interface has no base type at all, unlike a class, which always has at least object.
+
+        // Act
+        void Act() => ValidationBuilder.GetRequestResponseTypes(typeof(IModelValidator));
+
+        // Assert
+        var exception = Assert.Throws<InvalidOperationException>(Act);
+        Assert.Contains(nameof(IModelValidator), exception.Message);
+    }
 }
