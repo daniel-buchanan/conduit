@@ -13,7 +13,6 @@ namespace conduit;
 /// <param name="logger">The logger instance to be used by the handler.</param>
 public abstract class RequestHandler<TRequest, TResponse>(ILog logger) : PipeStage<TRequest, TResponse>(logger), IRequestHandler<TRequest, TResponse>
     where TRequest : class, IRequest<TResponse>
-    where TResponse : class
 {
     /// <summary>
     /// Executes the internal handling logic for the request.

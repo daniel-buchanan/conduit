@@ -16,7 +16,6 @@ public interface IRequestHandler;
 public interface IRequestHandler<TRequest, TResponse> 
     : IPipeStage<TRequest, TResponse>, IRequestHandler
     where TRequest : class, IRequest<TResponse>
-    where TResponse : class
 {
     /// <summary>
     /// Handles the specified request asynchronously.

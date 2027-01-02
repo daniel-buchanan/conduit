@@ -23,7 +23,6 @@ internal static class ExceptionHandlerRunner
         IPipeStage<TRequest, TResponse> failedStage,
         CancellationToken cancellationToken)
         where TRequest : class, IRequest<TResponse>
-        where TResponse : class
     {
         var (actionInterface, handlerInterface) = failedStage is IRequestHandler
             ? (typeof(IRequestExceptionAction<,>), typeof(IRequestExceptionHandler<,,>))

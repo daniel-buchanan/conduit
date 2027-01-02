@@ -11,7 +11,6 @@ namespace conduit.Pipes.Stages;
 /// <param name="logger">The logger instance to be used by the stage.</param>
 public class DebugPostExecutionStage<TRequest, TResponse>(ILog logger) : PipeStage<TRequest, TResponse>(logger) 
     where TRequest : class, IRequest<TResponse>
-    where TResponse : class
 {
     /// <summary>
     /// Executes the debug post-execution logic, logging a message.

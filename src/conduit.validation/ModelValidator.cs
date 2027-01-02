@@ -16,7 +16,6 @@ public interface IModelValidator;
 /// <typeparam name="TResponse">The type of the response produced by the handler.</typeparam>
 public interface IModelValidator<TRequest, TResponse> : IModelValidator
     where TRequest : class, IRequest<TResponse>
-    where TResponse : class
 {
     /// <summary>
     /// Synchronously validates the specified request.
@@ -40,7 +39,6 @@ public interface IModelValidator<TRequest, TResponse> : IModelValidator
 /// <typeparam name="TResponse">The type of the response produced by the handler.</typeparam>
 public abstract class ModelValidator<TRequest, TResponse> : IModelValidator<TRequest, TResponse>
     where TRequest : class, IRequest<TResponse>
-    where TResponse : class
 {
     private readonly List<IRule<TRequest>> _rules = [];
 

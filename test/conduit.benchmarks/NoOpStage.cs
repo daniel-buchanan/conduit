@@ -9,7 +9,6 @@ namespace conduit.benchmarks;
 /// </summary>
 public class NoOpStage<TRequest, TResponse>(ILog logger) : PipeStage<TRequest, TResponse>(logger)
     where TRequest : class, IRequest<TResponse>
-    where TResponse : class
 {
     protected override Task<StageResult<TRequest, TResponse>> ExecuteInternalAsync(Guid instanceId, TRequest request, CancellationToken cancellationToken)
         => Task.FromResult(StageResult.WithIndeterminateResult<TRequest, TResponse>(GetType()));

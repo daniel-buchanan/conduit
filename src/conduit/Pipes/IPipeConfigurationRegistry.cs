@@ -23,8 +23,7 @@ public interface IPipeConfigurationRegistry
     /// Thrown if a pipe has already been registered for the request and response types.
     /// </exception>
     void Add<TRequest, TResponse>(PipeDescriptor descriptor)
-        where TRequest : class, IRequest<TResponse>
-        where TResponse : class;
+        where TRequest : class, IRequest<TResponse>;
 
     /// <summary>
     /// Gets a pipe configuration from the registry.
@@ -33,8 +32,7 @@ public interface IPipeConfigurationRegistry
     /// <typeparam name="TResponse">The response type.</typeparam>
     /// <returns>The pipe descriptor if found, otherwise null.</returns>
     PipeDescriptor? Get<TRequest, TResponse>()
-        where TRequest : class, IRequest<TResponse>
-        where TResponse : class;
+        where TRequest : class, IRequest<TResponse>;
 
     /// <summary>
     /// Gets a pipe configuration from the registry.

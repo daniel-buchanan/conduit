@@ -67,6 +67,30 @@ public class ConstrainedDefaultStageTests
 
     public class OneParameterStage<T>;
 
+    public class ReferenceResponseOnlyStage<TRequest, TResponse>(ILog logger) : MarkerStage<TRequest, TResponse>(logger)
+        where TRequest : class, IRequest<TResponse>
+        where TResponse : class;
+
+    public class RenamedReferenceResponseOnlyStage<TIn, TOut>(ILog logger) : MarkerStage<TIn, TOut>(logger)
+        where TIn : class, IRequest<TOut>
+        where TOut : class;
+
+    public class ReferenceResponseOnlyValve<TRequest, TResponse> : IValve<TRequest, TResponse>
+        where TRequest : class, IRequest<TResponse>
+        where TResponse : class
+    {
+        public Task<Optional<TResponse>> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken)
+            => downstream();
+    }
+
+    public class CountRequest : IRequest<int>;
+
+    public class CountRequestHandler(ILog logger) : RequestHandler<CountRequest, int>(logger)
+    {
+        public override Task<int> HandleAsync(CountRequest request, CancellationToken cancellationToken = default)
+            => Task.FromResult(1);
+    }
+
     /// <summary>Explicit stage for a RegisterPipe pipe; returns "piped" so the test can tell the pipe ran.</summary>
     public class PipedStage<TRequest>(ILog logger) : PipeStage<TRequest, TestResponse>(logger)
         where TRequest : class, IRequest<TestResponse>
@@ -182,5 +206,62 @@ public class ConstrainedDefaultStageTests
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => conduit.PushAsync(new TestRequest()));
         Assert.Contains("OneParameterStage", ex.Message);
+    }
+
+    [Fact]
+    public async Task RegisterHandler_Should_Fail_Loudly_For_A_Default_Stage_Constrained_To_Reference_Responses_On_A_Value_Type_Pipe()
+    {
+        // Before ADR-0031 every open generic stage had to declare where TResponse : class. Skipping such a stage
+        // on a value-type pipe would silently drop it (an authorization stage, say), so the pipe build fails instead.
+        var conduit = Build(typeof(ReferenceResponseOnlyStage<,>), c => c.RegisterHandler<CountRequest, int, CountRequestHandler>());
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => conduit.PushAsync(new CountRequest()));
+        Assert.Contains("ReferenceResponseOnlyStage", ex.Message);
+        Assert.Contains("where TResponse : class", ex.Message);
+    }
+
+    [Fact]
+    public async Task RegisterPipe_Should_Fail_Loudly_For_A_Default_Stage_Constrained_To_Reference_Responses_On_A_Value_Type_Pipe()
+    {
+        var conduit = Build(typeof(ReferenceResponseOnlyStage<,>), c => c.RegisterPipe<CountRequest, int>(p => p.AddHandler<CountRequestHandler>()));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => conduit.PushAsync(new CountRequest()));
+        Assert.Contains("ReferenceResponseOnlyStage", ex.Message);
+    }
+
+    [Fact]
+    public async Task A_Global_Valve_Constrained_To_Reference_Responses_Should_Fail_Loudly_On_A_Value_Type_Pipe()
+    {
+        var services = new ServiceCollection();
+        services.AddConduit(c => c
+            .AddValve(typeof(ReferenceResponseOnlyValve<,>))
+            .RegisterHandler<CountRequest, int, CountRequestHandler>(), new Mock<ILog>().Object);
+        var conduit = services.BuildServiceProvider().GetRequiredService<IConduit>();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => conduit.PushAsync(new CountRequest()));
+        Assert.Contains("ReferenceResponseOnlyValve", ex.Message);
+    }
+
+    [Fact]
+    public async Task A_Global_Valve_Constrained_To_Reference_Responses_Should_Still_Wrap_A_Reference_Type_Pipe()
+    {
+        var services = new ServiceCollection();
+        services.AddConduit(c => c
+            .AddValve(typeof(ReferenceResponseOnlyValve<,>))
+            .RegisterHandler<TestRequest, TestResponse, TestRequestHandler>(), new Mock<ILog>().Object);
+        var conduit = services.BuildServiceProvider().GetRequiredService<IConduit>();
+
+        var response = await conduit.PushAsync(new TestRequest { Message = "hi" });
+
+        Assert.Equal("hi", response!.Value);
+    }
+
+    [Fact]
+    public async Task The_Reference_Response_Failure_Should_Name_The_Stages_Own_Type_Parameter()
+    {
+        var conduit = Build(typeof(RenamedReferenceResponseOnlyStage<,>), c => c.RegisterHandler<CountRequest, int, CountRequestHandler>());
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => conduit.PushAsync(new CountRequest()));
+        Assert.Contains("where TOut : class", ex.Message);
     }
 }

@@ -30,9 +30,9 @@ public class ResponseAwareStageTests
     public class RecordingStage(ILog logger, ResponseRecorder recorder) : ResponseAwarePipeStage<AuditRequest, AuditResponse>(logger)
     {
         protected override Task<StageResult<AuditRequest, AuditResponse>> ExecuteInternalAsync(
-            Guid instanceId, AuditRequest request, AuditResponse? currentResponse, CancellationToken cancellationToken)
+            Guid instanceId, AuditRequest request, Optional<AuditResponse> currentResponse, CancellationToken cancellationToken)
         {
-            recorder.Seen.Add(currentResponse);
+            recorder.Seen.Add(currentResponse.HasValue ? currentResponse.Value : null);
             return Task.FromResult(StageResult.WithIndeterminateResult<AuditRequest, AuditResponse>(GetType()));
         }
     }

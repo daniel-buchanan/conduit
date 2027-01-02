@@ -121,7 +121,6 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
     /// <inheritdoc/>
     public IConduitConfigurationBuilder RegisterHandler<TRequest, TResponse, THandler>(Action<IHandlerRegistrationOptions>? configure = null)
         where TRequest : class, IRequest<TResponse>
-        where TResponse : class
         where THandler : IRequestHandler<TRequest, TResponse>
     {
         var options = new HandlerRegistrationOptions();
@@ -167,7 +166,6 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
     /// <inheritdoc/>
     public IConduitConfigurationBuilder RegisterPipe<TRequest, TResponse>(Action<IConduitPipeBuilder<TRequest, TResponse>> configure)
         where TRequest : class, IRequest<TResponse>
-        where TResponse : class
     {
         var builder = new ConduitPipeBuilder<TRequest, TResponse>();
         configure(builder);
@@ -187,12 +185,10 @@ public class ConduitConfigurationBuilder : IConduitConfigurationBuilder
 
     private static ServiceDescriptor GetConfiguredPipeDescriptor<TRequest, TResponse>()
         where TRequest : class, IRequest<TResponse>
-        where TResponse : class
         => new (typeof(IPipe<TRequest, TResponse>), PipeFactory<TRequest, TResponse>, ServiceLifetime.Scoped);
 
     private static IPipe<TRequest, TResponse> PipeFactory<TRequest, TResponse>(IServiceProvider provider)
         where TRequest : class, IRequest<TResponse>
-        where TResponse : class
     {
         var factory = provider.GetRequiredService<IPipeFactory>();
         return factory.Create<TRequest, TResponse>();

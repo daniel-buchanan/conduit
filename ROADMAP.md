@@ -12,12 +12,6 @@ MediatR's `IStreamRequest<TResponse>`/`IStreamRequestHandler` returning `IAsyncE
 
 **Status**: medium. Stream behaviors depend on the stream request path existing first.
 
-### 4. Value-type responses
-
-MediatR's `TResponse` is unconstrained. Conduit's `IRequest<TResult> where TResult : class` (`src/conduit/IRequest.cs`) rejects `int`, `bool`, `Guid` and similar, so those need a wrapper class. The `class` constraint repeats through `IConduit`, `IPipe`, `IRequestHandler` and the stage types, so removing it is a breaking change across the public surface. Research §3.5.
-
-**Status**: added 2026-11-26. Medium. If it lands, `Unit` (the void-request response, ADR-0024) can become a struct.
-
 ### 6. Generic handlers
 
 MediatR's `RegisterGenericHandlers` lets the scan register open-generic request handlers, closing each over every scanned type that satisfies its constraints (with registration limits). Conduit's `RegisterHandlersFromAssemblyContaining` throws on an open generic type (`src/conduit/Helpers/ReflectionHelper.cs`); a closed form can only be registered by hand (`RegisterHandler<Ping, Pong, GenericHandler<Ping, Pong>>()`). `RegisterOutletsFromAssemblyContaining` throws on an open-generic outlet (`LogOutlet<T> : IOutlet<T>`) the same way, which MediatR's scan registers. The open-generic mechanism already works for framework stages (`ValidationStage<,>`). Research §3.28.

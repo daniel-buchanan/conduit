@@ -60,7 +60,6 @@ public interface IConduitConfigurationBuilder
     /// <returns>The current configuration builder instance.</returns>
     IConduitConfigurationBuilder RegisterHandler<TRequest, TResponse, THandler>(Action<IHandlerRegistrationOptions>? configure = null)
         where TRequest : class, IRequest<TResponse>
-        where TResponse : class
         where THandler : IRequestHandler<TRequest, TResponse>;
 
     /// <summary>
@@ -99,8 +98,7 @@ public interface IConduitConfigurationBuilder
     /// <returns>The current configuration builder instance.</returns>
     IConduitConfigurationBuilder RegisterPipe<TRequest, TResponse>(
         Action<IConduitPipeBuilder<TRequest, TResponse>> configure)
-        where TRequest : class, IRequest<TResponse>
-        where TResponse : class;
+        where TRequest : class, IRequest<TResponse>;
 
     /// <summary>
     /// Registers all pipes found in the assembly of the specified locator type.

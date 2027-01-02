@@ -18,7 +18,6 @@ public class ValidationStage<TRequest, TResponse>(
     ConduitValidationConfiguration configuration,
     IServiceProvider provider) : PipeStage<TRequest, TResponse>(logger), IValidationPipeStage
     where TRequest : class, IRequest<TResponse>
-    where TResponse : class
 {
     /// <inheritdoc/>
     protected override async Task<StageResult<TRequest, TResponse>> ExecuteInternalAsync(Guid instanceId, TRequest request, CancellationToken cancellationToken)

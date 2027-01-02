@@ -16,7 +16,6 @@ namespace conduit.Exceptions.Handling;
 /// <typeparam name="TException">The exception type this handler matches (and its subtypes).</typeparam>
 public interface IRequestExceptionHandler<TRequest, TResponse, TException> : IOrderedExceptionParticipant
     where TRequest : class, IRequest<TResponse>
-    where TResponse : class
     where TException : Exception
 {
     /// <summary>

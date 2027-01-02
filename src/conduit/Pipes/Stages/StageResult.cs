@@ -16,6 +16,7 @@ public class StageResult<TRequest, TResponse>
     {
         IsSuccessful = true;
         Result = response;
+        HasResult = response is not null;
         ValidationErrors = [];
         Exception = null;
         StageType = stageType;
@@ -70,6 +71,12 @@ public class StageResult<TRequest, TResponse>
     /// Gets the response produced by the stage.
     /// </summary>
     public TResponse? Result { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the stage produced a response. A null reference is no response, so it is false
+    /// for one; a value-type response, including its default, is a response (ADR-0031).
+    /// </summary>
+    public bool HasResult { get; }
     
     /// <summary>
     /// Gets a value indicating whether the stage execution was successful.

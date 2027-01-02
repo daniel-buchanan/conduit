@@ -15,11 +15,13 @@ public interface IPump
     /// <typeparam name="TResponse">The type of the response expected from the request.</typeparam>
     /// <param name="request">The request to be processed.</param>
     /// <param name="cancellationToken">A cancellation token to observe while waiting for the task to complete.</param>
-    /// <returns>A task that represents the asynchronous operation, returning the response.</returns>
+    /// <returns>
+    /// A task that represents the asynchronous operation, returning the response; <c>default</c> (null for a class,
+    /// <c>default(T)</c> for a struct) if no stage produced one (ADR-0031).
+    /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
     /// <exception cref="PipeNotFoundException">Thrown when a suitable pipe for the request type cannot be found.</exception>
-    Task<TResponse?> PushAsync<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
-        where TResponse : class;
+    Task<TResponse?> PushAsync<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default);
     
     /// <summary>
     /// Pushes a request through the Conduit and awaits a response. While timing and recording information about each stage.
@@ -27,11 +29,13 @@ public interface IPump
     /// <typeparam name="TResponse">The type of the response expected from the request.</typeparam>
     /// <param name="request">The request to push.</param>
     /// <param name="cancellationToken">A cancellation token to observe while waiting for the task to complete.</param>
-    /// <returns>A task that represents the asynchronous operation, returning the response wrapped in debugging information.</returns>
+    /// <returns>
+    /// A task that represents the asynchronous operation, returning the response wrapped in debugging information;
+    /// the response is <c>default</c> if no stage produced one (ADR-0031).
+    /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
     /// <exception cref="PipeNotFoundException">Thrown when a suitable pipe for the request type cannot be found.</exception>
-    Task<DebugResult<TResponse?>> PushWithDebugAsync<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
-        where TResponse : class;
+    Task<DebugResult<TResponse?>> PushWithDebugAsync<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Pushes a request whose type is only known at runtime, such as one deserialized from a queue, and awaits

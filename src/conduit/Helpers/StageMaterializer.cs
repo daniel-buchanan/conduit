@@ -54,7 +54,11 @@ public static class StageMaterializer
     /// handler) types. Returns the type unchanged if it isn't an open generic type definition, and
     /// <c>null</c> if the types don't satisfy the stage's generic constraints.
     /// </summary>
-    /// <exception cref="InvalidOperationException">See <see cref="MaterializeAll"/>.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// See <see cref="MaterializeAll"/>; also thrown when the response is a value type and the stage's response type
+    /// parameter has a reference-type constraint, which is left over from when every response had to be a class
+    /// (ADR-0031). Skipping the stage there would drop it without a word.
+    /// </exception>
     public static Type? TryMaterialize(Type stageType, Type request, Type response, Type? handler = null)
     {
         if (!stageType.IsGenericTypeDefinition) return stageType;
@@ -77,7 +81,18 @@ public static class StageMaterializer
         catch (ArgumentException)
         {
             // Arity and nulls are ruled out above, so this is MakeGenericType's signal for a constraint violation.
+            var responseParameter = stageType.GetGenericArguments()[1]; // positional: (TRequest, TResponse[, THandler])
+            if (response.IsValueType && RequiresReferenceType(responseParameter))
+                throw new InvalidOperationException(
+                    $"{stageType.Name} declares where {responseParameter.Name} : class, so it can't apply to the pipe for " +
+                    $"{request.Name}, whose response {response.Name} is a value type. Skipping it would silently " +
+                    "leave it out of that pipe. Remove the constraint, which responses no longer need, or scope " +
+                    "the stage with a marker interface instead (ADR-0031).");
             return null;
         }
     }
+
+    private static bool RequiresReferenceType(Type genericParameter)
+        => (genericParameter.GenericParameterAttributes
+            & System.Reflection.GenericParameterAttributes.ReferenceTypeConstraint) != 0;
 }

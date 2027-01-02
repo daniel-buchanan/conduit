@@ -24,18 +24,22 @@ One unit of work within a `Pipe`. Stages execute as a flat, ordered sequence —
 _Avoid_: Middleware, filter.
 
 **Response-aware stage**:
-A `Stage` that also receives the current response: null before any stage has produced one, otherwise the latest non-null response. It opts in by implementing `IResponseAwarePipeStage<TRequest,TResponse>`, usually by deriving from `ResponseAwarePipeStage<TRequest,TResponse>`. It is how a post-execution stage reads the `Handler`'s response, as MediatR's `IRequestPostProcessor` does ([ADR-0025](docs/adr/0025-response-aware-stages-opt-in-through-a-separate-interface.md)).
+A `Stage` that also receives the current response, as an `Optional<TResponse>`: **No response** before any stage has produced one, otherwise the latest response. It opts in by implementing `IResponseAwarePipeStage<TRequest,TResponse>`, usually by deriving from `ResponseAwarePipeStage<TRequest,TResponse>`. It is how a post-execution stage reads the `Handler`'s response, as MediatR's `IRequestPostProcessor` does ([ADR-0025](docs/adr/0025-response-aware-stages-opt-in-through-a-separate-interface.md)).
 _Avoid_: Post-processor (MediatR's term; a response-aware stage can sit anywhere in the `Pipe`).
 
 **Valve / Downstream**:
-A wrapper around a `Pipe`'s `Handler`, onion-style (`IValve<TRequest,TResponse>`). It receives `Downstream<TResponse>`, the rest of the handler step: the next valve inward, or the `Handler`. It may run code before and after calling it, replace the response, not call it (which skips the `Handler` without throwing), or pass a different `CancellationToken` to it. Either side may produce no response (null), which replaces nothing. Valves wrap only the `Handler`; pre- and post-execution `Stage`s stay flat outside them ([ADR-0026](docs/adr/0026-valves-wrap-the-handler-and-stages-stay-flat.md)). Conduit's equivalent of MediatR's `IPipelineBehavior` (`RequestHandlerDelegate` → `Downstream`).
+A wrapper around a `Pipe`'s `Handler`, onion-style (`IValve<TRequest,TResponse>`). It receives `Downstream<TResponse>`, the rest of the handler step: the next valve inward, or the `Handler`. It may run code before and after calling it, replace the response, not call it (which skips the `Handler` without throwing), or pass a different `CancellationToken` to it. Either side may produce **No response** (`Optional<TResponse>.None`), which replaces nothing. Valves wrap only the `Handler`; pre- and post-execution `Stage`s stay flat outside them ([ADR-0026](docs/adr/0026-valves-wrap-the-handler-and-stages-stay-flat.md)). Conduit's equivalent of MediatR's `IPipelineBehavior` (`RequestHandlerDelegate` → `Downstream`).
 _Avoid_: Pipeline behavior, behavior, middleware (MediatR and ASP.NET terms).
+
+**No response**:
+What a `Stage`, `Valve` or `Downstream` produces when it has nothing to return, and what a response-aware stage sees before any stage has produced a response (`Optional<TResponse>.None`, or `HasResult` false on a `StageResult`). It replaces nothing (ADR-0005). It is tracked apart from the response value, so a value-type response such as `0` or `false` is a real response; a null reference is No response, never a response of null ([ADR-0031](docs/adr/0031-responses-may-be-value-types-and-presence-is-explicit.md)). A push that ends with No response returns `default`: `null` for a class, `default(T)` for a struct.
+_Avoid_: null response, empty.
 
 **Handler**:
 The stage that contains the request's actual business logic (`IRequestHandler<TRequest,TResponse>`/`RequestHandler<TRequest,TResponse>`). A Handler *is* a Stage — it implements `IPipeStage` directly rather than being wrapped by a separate adapter stage.
 
 **Void request / Unit**:
-A request with no meaningful response (`IRequest`, shorthand for `IRequest<Unit>`; either declaration works). It is a request of `Unit`, the framework's placeholder response, so it runs through the same `Pipe` machinery as a typed request. Its `Handler` derives from `RequestHandler<TRequest>` and returns a plain `Task`. Every request, typed or void, implements `IBaseRequest` (ADR-0024).
+A request with no meaningful response (`IRequest`, shorthand for `IRequest<Unit>`; either declaration works). It is a request of `Unit`, the framework's placeholder response: a struct with one value, so a void request never ends with No response (ADR-0031). Being a request of `Unit` means it runs through the same `Pipe` machinery as a typed request. Its `Handler` derives from `RequestHandler<TRequest>` and returns a plain `Task`. Every request, typed or void, implements `IBaseRequest` (ADR-0024).
 _Avoid_: Command (not a distinct type here), fire-and-forget (the push is still awaited).
 
 **Descriptor**:

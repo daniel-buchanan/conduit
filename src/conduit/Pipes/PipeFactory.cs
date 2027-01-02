@@ -20,7 +20,6 @@ public class PipeFactory(
     /// <inheritdoc/>
     public IPipe<TRequest, TResponse> Create<TRequest, TResponse>()
         where TRequest : class, IRequest<TResponse>
-        where TResponse : class
     {
         var config = pipeConfigurationRegistry.Get<TRequest, TResponse>();
         if (config is null) throw new PipeNotFoundException();

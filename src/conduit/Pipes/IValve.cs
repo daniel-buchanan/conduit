@@ -9,10 +9,10 @@ namespace conduit.Pipes;
 /// The token for everything downstream. Pass <c>default</c> to keep the push's token.
 /// </param>
 /// <returns>
-/// The response produced downstream, or null if there is none, as for a handler stage with an indeterminate result.
+/// The response produced downstream, or <see cref="Optional{T}.None"/> if there is none, as for a handler stage with an indeterminate result.
 /// Each call runs everything downstream again, including the handler.
 /// </returns>
-public delegate Task<TResponse?> Downstream<TResponse>(CancellationToken cancellationToken = default);
+public delegate Task<Optional<TResponse>> Downstream<TResponse>(CancellationToken cancellationToken = default);
 
 /// <summary>
 /// Wraps a pipe's handler, onion-style: code before and after the handler, reading or replacing its response,
@@ -23,7 +23,6 @@ public delegate Task<TResponse?> Downstream<TResponse>(CancellationToken cancell
 /// <typeparam name="TResponse">The type of the response.</typeparam>
 public interface IValve<TRequest, TResponse>
     where TRequest : class, IRequest<TResponse>
-    where TResponse : class
 {
     /// <summary>
     /// Runs the valve around everything downstream of it.
@@ -32,8 +31,8 @@ public interface IValve<TRequest, TResponse>
     /// <param name="downstream">The rest of the handler step: the next valve inward, or the handler.</param>
     /// <param name="cancellationToken">The token this valve was given.</param>
     /// <returns>
-    /// The response for the handler step, or null for none: like a handler's indeterminate result, it doesn't
+    /// The response for the handler step, or <see cref="Optional{T}.None"/> for none: like a handler's indeterminate result, it doesn't
     /// replace a response an earlier stage produced (ADR-0005).
     /// </returns>
-    Task<TResponse?> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken);
+    Task<Optional<TResponse>> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken);
 }

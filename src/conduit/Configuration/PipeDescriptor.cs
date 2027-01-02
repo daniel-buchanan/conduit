@@ -8,8 +8,7 @@ namespace conduit.Configuration;
 /// <typeparam name="TRequest">The type of the request.</typeparam>
 /// <typeparam name="TResponse">The type of the response.</typeparam>
 public class PipeDescriptor<TRequest, TResponse>() : PipeDescriptor(typeof(TRequest), typeof(TResponse))
-    where TRequest : class, IRequest<TResponse>
-    where TResponse : class;
+    where TRequest : class, IRequest<TResponse>;
 
 /// <summary>
 /// Represents a descriptor for a Conduit pipe, containing information about the request type, response type, and its stages.

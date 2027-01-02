@@ -20,7 +20,6 @@ public static class ConduitPipeBuilderExtensions
     /// <returns>The pipe builder for method chaining.</returns>
     public static IConduitPipeBuilder<TRequest, TResponse> WithValidation<TRequest, TResponse>(this IConduitPipeBuilder<TRequest, TResponse> self)
         where TRequest : class, IRequest<TResponse>
-        where TResponse : class
     {
         self.ExcludeValidation();
         self.AddStage<ValidationStage<TRequest, TResponse>>();

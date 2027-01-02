@@ -11,7 +11,6 @@ namespace conduit.Pipes;
 /// <typeparam name="TResponse">The type of the response produced by this pipe.</typeparam>
 public class DefaultPipe<TRequest, TResponse> : BuildablePipe<TRequest, TResponse>
     where TRequest : class, IRequest<TResponse>
-    where TResponse : class 
 {
     /// <summary>
     /// Represents the default pipe implementation in the Conduit system.

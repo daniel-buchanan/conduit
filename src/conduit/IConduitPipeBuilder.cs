@@ -8,7 +8,6 @@ namespace conduit;
 /// <typeparam name="TRequest">The type of the request.</typeparam>
 /// <typeparam name="TResponse">The type of the response.</typeparam>
 public interface IConduitPipeBuilder<TRequest, TResponse>
-    where TResponse : class
     where TRequest : class, IRequest<TResponse>
 {
     /// <summary>
