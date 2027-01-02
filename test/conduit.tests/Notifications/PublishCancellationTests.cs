@@ -95,6 +95,22 @@ public class PublishCancellationTests
         }
     }
 
+    /// <summary>Runs every outlet, then reports all their exceptions together in one AggregateException.</summary>
+    public sealed class CollectingManifold : IManifold
+    {
+        public async Task DistributeAsync(IReadOnlyList<OutletRun> outlets, CancellationToken cancellationToken)
+        {
+            var failures = new List<Exception>();
+            foreach (var outlet in outlets)
+            {
+                try { await outlet.RunAsync(cancellationToken); }
+                catch (Exception e) { failures.Add(e); }
+            }
+
+            if (failures.Count > 0) throw new AggregateException(failures);
+        }
+    }
+
     private static (IConduit Conduit, Trace Trace) Build(Action<IConduitConfigurationBuilder> configure)
     {
         var services = new ServiceCollection();
@@ -222,5 +238,22 @@ public class PublishCancellationTests
 
         // Assert
         Assert.Same(ConduitFailure, exception.InnerException);
+    }
+
+    [Fact]
+    public async Task A_Custom_Manifold_Reporting_Only_Cancellations_Should_Surface_A_Plain_Cancellation()
+    {
+        // Arrange: IManifold is public, and a custom one may aggregate its outlets' cancellations.
+        var (conduit, trace) = Build(c => c
+            .UseManifold<CollectingManifold>()
+            .RegisterOutlet<OrderShipped, CancellingOutlet>()
+            .RegisterOutlet<OrderShipped, ObservingOutlet>());
+
+        // Act
+        var exception = await Assert.ThrowsAsync<OperationCanceledException>(
+            () => conduit.PublishAsync(new OrderShipped(), trace.Source.Token));
+
+        // Assert: no outlet failed, so there is nothing to carry in an OutletCancelledException.
+        Assert.Equal(trace.Source.Token, exception.CancellationToken);
     }
 }
