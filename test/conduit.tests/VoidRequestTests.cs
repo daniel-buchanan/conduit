@@ -45,7 +45,7 @@ public class VoidRequestTests
         var result = await conduit.PushAsync(new DoThing { Name = "a" });
 
         Assert.Equal(new[] { "a" }, done.Names);
-        Assert.Same(Unit.Value, result);
+        Assert.Equal(Unit.Value, result);
     }
 
     [Fact]
@@ -66,7 +66,14 @@ public class VoidRequestTests
         var result = await conduit.PushObjectAsync(new DoThing { Name = "c" });
 
         Assert.Equal(new[] { "c" }, done.Names);
-        Assert.Same(Unit.Value, result);
+        Assert.Equal(Unit.Value, result);
+    }
+
+    [Fact]
+    public void Default_Unit_Is_Unit_Value()
+    {
+        // A struct Unit can never be missing: its default is the one value (ADR-0031).
+        Assert.Equal(default(Unit), Unit.Value);
     }
 
     [Fact]
@@ -103,7 +110,7 @@ public class VoidRequestTests
         var result = await conduit.PushWithDebugAsync(new DoThing { Name = "d" });
 
         Assert.Equal(new[] { "d" }, done.Names);
-        Assert.Same(Unit.Value, result.Response);
+        Assert.Equal(Unit.Value, result.Response);
     }
 
     [Fact]
@@ -116,7 +123,7 @@ public class VoidRequestTests
 
         var result = await conduit.PushAsync(new ThrowThing());
 
-        Assert.Same(Unit.Value, result);
+        Assert.Equal(Unit.Value, result);
     }
 
     public class LegacyThing : IRequest<Unit>
@@ -154,7 +161,7 @@ public class VoidRequestTests
         var result = await handler.HandleAsync(new DoThing { Name = "direct" }, CancellationToken.None);
 
         // Assert
-        Assert.Same(Unit.Value, result);
+        Assert.Equal(Unit.Value, result);
         Assert.Equal(new[] { "direct" }, done.Names);
     }
 }

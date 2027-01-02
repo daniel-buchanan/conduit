@@ -100,7 +100,6 @@ public class ValveTests
 
     public class AuditValve<TRequest, TResponse>(Trace trace) : IValve<TRequest, TResponse>
         where TRequest : class, IRequest<TResponse>, IAudited
-        where TResponse : class
     {
         public Task<Optional<TResponse>> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken)
         {
@@ -148,7 +147,6 @@ public class ValveTests
 
     public class HandlerAwareValve<TRequest, TResponse, THandler> : IValve<TRequest, TResponse>
         where TRequest : class, IRequest<TResponse>
-        where TResponse : class
     {
         public Task<Optional<TResponse>> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken)
             => downstream();
@@ -156,7 +154,6 @@ public class ValveTests
 
     public class SwappedValve<TResponse, TRequest> : IValve<TRequest, TResponse>
         where TRequest : class, IRequest<TResponse>
-        where TResponse : class
     {
         public Task<Optional<TResponse>> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken)
             => downstream();
@@ -202,7 +199,6 @@ public class ValveTests
 
     public class SelfCancellingOpenValve<TRequest, TResponse> : IValve<TRequest, TResponse>
         where TRequest : CancellableRequest, IRequest<TResponse>
-        where TResponse : class
     {
         public Task<Optional<TResponse>> ExecuteAsync(TRequest request, Downstream<TResponse> downstream, CancellationToken cancellationToken)
         {
