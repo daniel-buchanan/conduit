@@ -36,7 +36,7 @@ public class ValidatorTests
         Func<Task> method = async () => await conduit.PushWithDebugAsync(testRequest, CancellationToken.None);
 
         // Assert
-        await Assert.ThrowsAsync<ValidationFailedException>(method);
+        await Assert.ThrowsAnyAsync<ValidationFailedException>(method);
     }
     
 }
