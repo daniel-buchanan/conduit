@@ -9,18 +9,7 @@ namespace conduit.validation;
 internal static class PropertyNameExtractor
 {
     /// <summary>
-    /// Extracts the full dotted member-access path from the given expression.
-    /// </summary>
-    /// <param name="expression">A pure member-access chain, e.g. <c>x => x.Address.City</c>.</param>
-    /// <exception cref="ArgumentException">
-    /// The expression body is not a pure member-access chain rooted at the lambda parameter
-    /// (e.g. it contains a method call, an indexer, or any other non-member node).
-    /// </exception>
-    public static string Extract<TRequest, TProperty>(Expression<Func<TRequest, TProperty>> expression)
-        => string.Join(".", MemberChain(expression).Select(m => m.Member.Name));
-
-    /// <summary>
-    /// Extracts the property name (see <see cref="Extract{TRequest,TProperty}"/>) and compiles the
+    /// Extracts the property name (the full dotted member-access path) and compiles the
     /// expression, in one call — the shared shape every <c>Should</c>/<c>ShouldString</c> builder constructor needs.
     /// The compiled delegate is null-safe along the chain: if a member access partway down the path is null
     /// (e.g. <c>x =&gt; x.Address.City</c> when <c>Address</c> is null), it evaluates to <c>default(TProperty)</c>
