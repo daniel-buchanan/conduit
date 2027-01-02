@@ -74,6 +74,22 @@ MediatR registers behaviors through `AddBehavior` (4 overloads, generic and `Typ
 
 **Related**: `AddValve` returns `IConduitConfigurationBuilder` so it chains, but its neighbours `AddDefaultPreExecutionStage` and `AddDefaultPostExecutionStage` return `void`. Make the default-stage methods return the builder too, in the same change that adds these overloads. It's a breaking change for any custom `IConduitConfigurationBuilder` implementation (ADR-0007).
 
+## Test gaps
+
+Not MediatR gaps, and outside the ranking above. Edge cases that no test covers yet; each may turn up a bug rather than just add coverage, so decide the intended behaviour before writing the test.
+
+### Concurrent pushes and publishes in one scope
+
+No test runs `PushAsync` or `PublishAsync` concurrently on one `IConduit`, or on several resolved from the same scope. `Conduit` is transient, but the pipes, handlers, stages and outlets it resolves are scoped (ADR-0017), so concurrent calls share those instances. A stage or handler that keeps per-call state in a field would race. Decide whether Conduit promises anything here (MediatR promises nothing), then either test the promise or document that a scope is not safe for concurrent use.
+
+**Status**: added 2027-01-02. Small.
+
+### Push with a token cancelled before it starts
+
+The publish side checks the caller's token before running any outlet, so a cancelled publish runs no outlet that ignores its token (ADR-0027, `PublishCancellationTests`). The push side has tests only where a stage observes the token (`PipeExceptionWrappingTests.Cancellation_Of_The_Callers_Token_Should_Pass_Through_Unwrapped`, `ReturnedExceptionHandlingTests`). Nothing shows whether a push with an already-cancelled token still runs stages and a handler that ignore it. Decide whether `Pipe` should check the token before each stage, as the manifolds do, then test it.
+
+**Status**: added 2027-01-02. Small.
+
 ## Not gaps (parity already exists)
 
 - **Pre/post-processors** — Conduit's default pre-execution stages (`AddDefaultPreExecutionStage`) cover MediatR's `IRequestPreProcessor`. A response-aware stage after the handler (`ResponseAwarePipeStage<,>`, ADR-0025) covers `IRequestPostProcessor`.
