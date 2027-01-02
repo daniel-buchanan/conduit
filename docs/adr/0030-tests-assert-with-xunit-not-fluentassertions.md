@@ -1,0 +1,9 @@
+# Tests assert with xunit's Assert, not FluentAssertions
+
+The test project has used two assertion styles side by side. Older tests use FluentAssertions (`result.Should().Be(...)`), while newer ones, such as `AddConduitTwiceTests` and `PumpAndSprinklerTests`, use xunit's built-in `Assert`. Nothing said which one a new test should use, so each author picked one, and some files now mix both.
+
+Every test now uses xunit's `Assert`. The existing FluentAssertions tests were rewritten, and the `FluentAssertions` package was removed from `conduit.tests.csproj` and `Directory.Packages.props`, so it can't be used by accident.
+
+The main reason is licensing. FluentAssertions 8, the version the repo had pinned, moved to a commercial licence that requires a paid licence for commercial use. Staying free means pinning to 7.x for good and never taking another update. xunit's `Assert` ships with the test framework the repo already depends on, needs no extra package, and covers everything these tests check: equality, types, collections, and thrown exceptions through `Assert.Throws`/`Assert.ThrowsAsync`.
+
+Keeping FluentAssertions as the standard and pinning it to 7.x was rejected, because it keeps a frozen dependency only for readability. Switching to another fluent library such as Shouldly was also rejected: it would be a second migration of the same size, for a style preference and not a missing capability.

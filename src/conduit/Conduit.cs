@@ -88,6 +88,8 @@ public class Conduit(IServiceProvider provider) : IConduit
         CancellationToken cancellationToken = default)
         where TResponse : class
     {
+        if (request is null) throw new ArgumentNullException(nameof(request));
+
         var requestType = request.GetType();
         var responseType = typeof(TResponse);
         var pipeType = typeof(IPipe<,>);
@@ -105,9 +107,9 @@ public class Conduit(IServiceProvider provider) : IConduit
     /// <inheritdoc/>
     public async Task PublishAsync<TNotification>(TNotification notification, CancellationToken cancellationToken = default)
         where TNotification : INotification
-        => await new Publisher(provider).PublishAsync(notification, cancellationToken);
+        => await new Publication(provider).PublishAsync(notification, cancellationToken);
 
     /// <inheritdoc/>
     public async Task PublishObjectAsync(object notification, CancellationToken cancellationToken = default)
-        => await new Publisher(provider).PublishAsync(notification, cancellationToken);
+        => await new Publication(provider).PublishAsync(notification, cancellationToken);
 }

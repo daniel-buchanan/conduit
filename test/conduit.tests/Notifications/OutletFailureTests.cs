@@ -200,4 +200,20 @@ public class OutletFailureTests
         // Assert
         log.Verify(l => l.Error(It.IsAny<string>(), It.IsAny<Exception>()), Times.Never);
     }
+
+    [Fact]
+    public async Task ConcurrentManifold_Should_Pass_A_Conduit_Exception_Through_When_Several_Outlets_Fail()
+    {
+        // Arrange: one outlet fails with an ordinary exception, the other with one of Conduit's own.
+        var (conduit, _, _) = Build(c => c
+            .UseManifold<conduit.Notifications.ConcurrentManifold>()
+            .RegisterOutlet<OrderShipped, ThrowingOutlet>()
+            .RegisterOutlet<OrderShipped, ConduitExceptionOutlet>());
+
+        // Act
+        var exception = await Assert.ThrowsAnyAsync<Exception>(() => conduit.PublishAsync(new OrderShipped()));
+
+        // Assert: the Conduit exception wins, as it does for a single failing outlet.
+        Assert.Same(ConduitExceptionOutlet.Failure, exception);
+    }
 }

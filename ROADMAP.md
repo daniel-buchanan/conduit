@@ -6,12 +6,6 @@ Policy: an item stays listed here until implemented. Once built, remove its entr
 
 ## Priority order
 
-### 2. Split `IConduit` into push and publish interfaces
-
-MediatR's `IMediator` is `ISender` (send) plus `IPublisher` (publish), so a consumer can depend on just the one it needs. Conduit's `IConduit` carries both `PushAsync` and `PublishAsync` (ADR-0027). Research §3.11.
-
-**Status**: follow-on from notifications, which landed 2026-12-14. Small, and breaking for anything that implements `IConduit` itself.
-
 ### 3. Streaming requests and stream behaviors
 
 MediatR's `IStreamRequest<TResponse>`/`IStreamRequestHandler` returning `IAsyncEnumerable<TResponse>`, plus `IStreamPipelineBehavior` wrapping them. Zero references to `IAsyncEnumerable` anywhere in Conduit's `src/`. Research §3.13–3.14.
@@ -80,9 +74,26 @@ MediatR registers behaviors through `AddBehavior` (4 overloads, generic and `Typ
 
 **Related**: `AddValve` returns `IConduitConfigurationBuilder` so it chains, but its neighbours `AddDefaultPreExecutionStage` and `AddDefaultPostExecutionStage` return `void`. Make the default-stage methods return the builder too, in the same change that adds these overloads. It's a breaking change for any custom `IConduitConfigurationBuilder` implementation (ADR-0007).
 
+## Test gaps
+
+Not MediatR gaps, and outside the ranking above. Edge cases that no test covers yet; each may turn up a bug rather than just add coverage, so decide the intended behaviour before writing the test.
+
+### Concurrent pushes and publishes in one scope
+
+No test runs `PushAsync` or `PublishAsync` concurrently on one `IConduit`, or on several resolved from the same scope. `Conduit` is transient, but the pipes, handlers, stages and outlets it resolves are scoped (ADR-0017), so concurrent calls share those instances. A stage or handler that keeps per-call state in a field would race. Decide whether Conduit promises anything here (MediatR promises nothing), then either test the promise or document that a scope is not safe for concurrent use.
+
+**Status**: added 2027-01-02. Small.
+
+### Push with a token cancelled before it starts
+
+The publish side checks the caller's token before running any outlet, so a cancelled publish runs no outlet that ignores its token (ADR-0027, `PublishCancellationTests`). The push side has tests only where a stage observes the token (`PipeExceptionWrappingTests.Cancellation_Of_The_Callers_Token_Should_Pass_Through_Unwrapped`, `ReturnedExceptionHandlingTests`). Nothing shows whether a push with an already-cancelled token still runs stages and a handler that ignore it. Decide whether `Pipe` should check the token before each stage, as the manifolds do, then test it.
+
+**Status**: added 2027-01-02. Small.
+
 ## Not gaps (parity already exists)
 
 - **Pre/post-processors** — Conduit's default pre-execution stages (`AddDefaultPreExecutionStage`) cover MediatR's `IRequestPreProcessor`. A response-aware stage after the handler (`ResponseAwarePipeStage<,>`, ADR-0025) covers `IRequestPostProcessor`.
 - **Assembly scanning / auto-registration** — `RegisterHandlersFromAssemblyContaining`, `RegisterExceptionHandlersFromAssemblyContaining`, `RegisterPipesFromAssemblyContaining`, `RegisterOutletsFromAssemblyContaining` and `AddValidation()`'s app-domain scan cover `AddMediatR`'s scan. Missing scan inputs and filters are item 9.
+- **`ISender` / `IPublisher` / `IMediator`** — `IPump`, `ISprinkler` and `IConduit`, which is both (ADR-0029).
 - **Notifications** — `INotification`, `IOutlet<T>` and `PublishAsync`/`PublishObjectAsync`, with `SequentialManifold`/`ConcurrentManifold` and base-type outlets, cover `INotification`/`Publish` and `INotificationPublisher` (ADR-0027).
 - **Deliberate divergences** — void requests as `IRequest<Unit>` and invariant `IRequest<T>` (ADR-0024), `PushObjectAsync` as a separate strict method (ADR-0023), wrapping unhandled exceptions in `StageFailedException` (ADR-0004), and the transient `IConduit` (ADR-0017). Each is recorded in its ADR; see the research's verdict table for the full list.

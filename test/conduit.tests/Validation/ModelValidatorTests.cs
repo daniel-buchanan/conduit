@@ -325,4 +325,27 @@ public class ModelValidatorTests
         protected override void AddRules(IRuleBuilder<NullValuesRequest> ruleBuilder)
             => ruleBuilder.Should(x => x.Message).Be().In(null!);
     }
+
+    public class OneOfDefaultMessageRequest : IRequest<TestResponse>
+    {
+        public string? Message { get; set; }
+    }
+
+    public class OneOfDefaultMessageValidator : ModelValidator<OneOfDefaultMessageRequest, TestResponse>
+    {
+        protected override void AddRules(IRuleBuilder<OneOfDefaultMessageRequest> ruleBuilder)
+            => ruleBuilder.Should(x => x.Message).Be().OneOf(["a", "b"]);
+    }
+
+    [Theory]
+    [InlineData("a", true)]
+    [InlineData("c", false)]
+    public void OneOf_Without_A_Message_Should_Behave_As_An_Alias_For_In(string message, bool expectValid)
+    {
+        // Act
+        var result = new OneOfDefaultMessageValidator().Validate(new OneOfDefaultMessageRequest { Message = message });
+
+        // Assert
+        Assert.Equal(expectValid, result.IsValid);
+    }
 }

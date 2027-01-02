@@ -388,6 +388,7 @@ public class ValveTests
     [InlineData(typeof(HandlerAwareValve<,,>))]
     [InlineData(typeof(SwappedValve<,>))]
     [InlineData(typeof(Trace))]
+    [InlineData(typeof(List<string>))] // generic interfaces, none of them IValve<,>
     public void AddValve_Should_Reject_A_Type_That_Is_Not_A_Valve_Over_TRequest_And_TResponse(Type valve)
     {
         // Arrange

@@ -1,6 +1,5 @@
 using conduit.common;
 using conduit.logging;
-using FluentAssertions;
 using Moq;
 using Xunit;
 
@@ -33,7 +32,7 @@ public class CoreLoggingTests
 
         logger.Info("Test message");
 
-        logger.Written.Should().ContainSingle().Which.Message.Should().Be("Test message");
+        Assert.Equal("Test message", Assert.Single(logger.Written).Message);
     }
 
     [Theory]
@@ -44,7 +43,7 @@ public class CoreLoggingTests
 
         logFunc(logger);
 
-        logger.Written.Should().BeEmpty();
+        Assert.Empty(logger.Written);
     }
 
     public static TheoryData<LoggingLevel, Func<ILog, ILog>> BelowConfiguredLevelData => new()
@@ -81,7 +80,7 @@ public class CoreLoggingTests
         };
         log("Test message");
 
-        logger.Written.Should().ContainSingle().Which.Level.Should().Be(expectedLabel);
+        Assert.Equal(expectedLabel, Assert.Single(logger.Written).Level);
     }
 
     [Theory]
@@ -93,8 +92,8 @@ public class CoreLoggingTests
         logFunc(logger, "Context message", new Exception("Test exception"));
 
         var messages = logger.Written.Select(w => w.Message).ToArray();
-        messages[0].Should().Be("Context message");
-        messages[1].Should().Be("Error occurred! Test exception");
+        Assert.Equal("Context message", messages[0]);
+        Assert.Equal("Error occurred! Test exception", messages[1]);
     }
 
     public static TheoryData<LoggingLevel, Func<ILog, string, Exception, ILog>> ExceptionWithMessageData => new()
@@ -114,6 +113,6 @@ public class CoreLoggingTests
 
         logger.Error(new Exception("Test exception"));
 
-        logger.Written.Should().ContainSingle().Which.Message.Should().Be("Error occurred! Test exception");
+        Assert.Equal("Error occurred! Test exception", Assert.Single(logger.Written).Message);
     }
 }

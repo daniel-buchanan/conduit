@@ -29,6 +29,8 @@ public static class ServiceCollectionExtensions
             throw new ConduitAlreadyRegisteredException();
         services.AddSingleton<ConduitAddedMarker>();
         services.AddTransient<IConduit, Conduit>();
+        services.AddTransient<IPump, Conduit>();
+        services.AddTransient<ISprinkler, Conduit>();
         services.AddSingleton<IStdConsole, StdConsole>();
         if(logger != null) services.AddSingleton(logger);
         else services.AddScoped<ILog, ConsoleLog>();

@@ -71,6 +71,30 @@ public class PolymorphicPublishTests
         }
     }
 
+    public class Entity;
+
+    public class EntityChanged : Entity, INotification;
+
+    public class EntityRenamed : EntityChanged;
+
+    public class RenamedOutlet(Trace trace) : IOutlet<EntityRenamed>
+    {
+        public Task HandleAsync(EntityRenamed notification, CancellationToken cancellationToken)
+        {
+            trace.Steps.Add("renamed");
+            return Task.CompletedTask;
+        }
+    }
+
+    public class ChangedOutlet(Trace trace) : IOutlet<EntityChanged>
+    {
+        public Task HandleAsync(EntityChanged notification, CancellationToken cancellationToken)
+        {
+            trace.Steps.Add("changed");
+            return Task.CompletedTask;
+        }
+    }
+
     private static (IConduit Conduit, Trace Trace) Build(Action<IConduitConfigurationBuilder> configure)
     {
         var services = new ServiceCollection();
@@ -177,5 +201,20 @@ public class PolymorphicPublishTests
 
         // Assert
         Assert.Equal(["catch-all:Ping"], trace.Steps);
+    }
+
+    [Fact]
+    public async Task PublishAsync_Should_Stop_Walking_Base_Classes_At_One_That_Is_Not_A_Notification()
+    {
+        // Arrange: EntityRenamed -> EntityChanged (a notification) -> Entity (not one) -> object.
+        var (conduit, trace) = Build(c => c
+            .RegisterOutlet<EntityRenamed, RenamedOutlet>()
+            .RegisterOutlet<EntityChanged, ChangedOutlet>());
+
+        // Act
+        await conduit.PublishAsync(new EntityRenamed());
+
+        // Assert
+        Assert.Equal(["renamed", "changed"], trace.Steps);
     }
 }

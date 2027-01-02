@@ -1,7 +1,6 @@
 using System.Globalization;
 using conduit.common;
 using conduit.logging;
-using FluentAssertions;
 using Moq;
 using Xunit;
 
@@ -24,7 +23,8 @@ public class ConsoleLoggingTests
 
         logger.Info("Test message");
 
-        messageLogged.Should().StartWith("[INFO ] ").And.EndWith(" Test message");
+        Assert.StartsWith("[INFO ] ", messageLogged);
+        Assert.EndsWith(" Test message", messageLogged);
     }
 
     [Fact]
@@ -34,6 +34,6 @@ public class ConsoleLoggingTests
 
         var line = string.Format(CultureInfo.InvariantCulture, ConsoleLog.LogFormat, "INFO ", afternoon, "m");
 
-        line.Should().Be("[INFO ] 2026-01-02T13:04:05 m");
+        Assert.Equal("[INFO ] 2026-01-02T13:04:05 m", line);
     }
 }

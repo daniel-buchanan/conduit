@@ -1,7 +1,6 @@
 using conduit.Exceptions.Handling;
 using conduit.logging;
 using conduit.Pipes;
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Xunit;
@@ -67,8 +66,8 @@ public class RegisterExceptionHandlersFromAssemblyContainingTests
         var response = await scope.ServiceProvider.GetRequiredService<IConduit>().PushAsync(new ScannedRequest());
 
         // Assert
-        response!.Value.Should().Be("recovered-by-scan");
-        ObservingRecoverer.ActionCount.Should().Be(1);
+        Assert.Equal("recovered-by-scan", response!.Value);
+        Assert.Equal(1, ObservingRecoverer.ActionCount);
     }
 
     [Fact]
@@ -83,8 +82,8 @@ public class RegisterExceptionHandlersFromAssemblyContainingTests
             new Mock<ILog>().Object);
 
         // Assert
-        services.Should().ContainSingle(d =>
-                d.ServiceType == typeof(IRequestExceptionHandler<ScannedRequest, ScannedResponse, InvalidOperationException>))
-            .Which.Lifetime.Should().Be(ServiceLifetime.Scoped);
+        var descriptor = Assert.Single(services, d =>
+            d.ServiceType == typeof(IRequestExceptionHandler<ScannedRequest, ScannedResponse, InvalidOperationException>));
+        Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
     }
 }

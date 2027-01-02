@@ -1,7 +1,6 @@
 using conduit.Exceptions.Handling;
 using conduit.logging;
 using conduit.tests.Handlers;
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Xunit;
@@ -45,8 +44,8 @@ public class VoidRequestTests
 
         var result = await conduit.PushAsync(new DoThing { Name = "a" });
 
-        done.Names.Should().Equal("a");
-        result.Should().BeSameAs(Unit.Value);
+        Assert.Equal(new[] { "a" }, done.Names);
+        Assert.Same(Unit.Value, result);
     }
 
     [Fact]
@@ -56,7 +55,7 @@ public class VoidRequestTests
 
         await conduit.PushAsync(new DoThing { Name = "b" });
 
-        done.Names.Should().Equal("b");
+        Assert.Equal(new[] { "b" }, done.Names);
     }
 
     [Fact]
@@ -66,15 +65,15 @@ public class VoidRequestTests
 
         var result = await conduit.PushObjectAsync(new DoThing { Name = "c" });
 
-        done.Names.Should().Equal("c");
-        result.Should().BeSameAs(Unit.Value);
+        Assert.Equal(new[] { "c" }, done.Names);
+        Assert.Same(Unit.Value, result);
     }
 
     [Fact]
     public void Typed_And_Void_Requests_Share_IBaseRequest()
     {
-        new DoThing().Should().BeAssignableTo<IBaseRequest>();
-        new TestRequest().Should().BeAssignableTo<IBaseRequest>();
+        Assert.IsAssignableFrom<IBaseRequest>(new DoThing());
+        Assert.IsAssignableFrom<IBaseRequest>(new TestRequest());
     }
 
     public class ThrowThing : IRequest;
@@ -103,8 +102,8 @@ public class VoidRequestTests
 
         var result = await conduit.PushWithDebugAsync(new DoThing { Name = "d" });
 
-        done.Names.Should().Equal("d");
-        result.Response.Should().BeSameAs(Unit.Value);
+        Assert.Equal(new[] { "d" }, done.Names);
+        Assert.Same(Unit.Value, result.Response);
     }
 
     [Fact]
@@ -117,7 +116,7 @@ public class VoidRequestTests
 
         var result = await conduit.PushAsync(new ThrowThing());
 
-        result.Should().BeSameAs(Unit.Value);
+        Assert.Same(Unit.Value, result);
     }
 
     public class LegacyThing : IRequest<Unit>
@@ -141,6 +140,21 @@ public class VoidRequestTests
 
         await conduit.PushAsync(new LegacyThing { Name = "e" });
 
-        done.Names.Should().Equal("e");
+        Assert.Equal(new[] { "e" }, done.Names);
+    }
+
+    [Fact]
+    public async Task A_Void_Handler_Called_Directly_Through_IRequestHandler_Returns_Unit()
+    {
+        // Arrange: code outside a pipe, such as a test or a decorator, may call the handler by its interface.
+        var done = new DoneThings();
+        IRequestHandler<DoThing, Unit> handler = new DoThingHandler(new Mock<ILog>().Object, done);
+
+        // Act
+        var result = await handler.HandleAsync(new DoThing { Name = "direct" }, CancellationToken.None);
+
+        // Assert
+        Assert.Same(Unit.Value, result);
+        Assert.Equal(new[] { "direct" }, done.Names);
     }
 }

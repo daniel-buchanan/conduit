@@ -84,4 +84,25 @@ public class CustomRuleTests
         var argumentNull = Assert.IsType<ArgumentNullException>(exception);
         Assert.Equal("rule", argumentNull.ParamName);
     }
+
+    [Fact]
+    public async Task A_Rule_Built_From_An_Async_Function_Validates_Both_Ways()
+    {
+        // Arrange
+        var rule = new Rule<BookingRequest>(async request =>
+        {
+            await Task.Yield();
+            return string.IsNullOrEmpty(request.Guest)
+                ? ValidationResult.WithFailure(request, [new ValidationError(nameof(BookingRequest.Guest), "Guest is required.")])
+                : ValidationResult.WithSuccess(request);
+        });
+
+        // Act
+        var asyncResult = await rule.ValidateAsync(new BookingRequest { Guest = null });
+        var syncResult = rule.Validate(new BookingRequest { Guest = "Ada" });
+
+        // Assert
+        Assert.False(asyncResult.IsValid);
+        Assert.True(syncResult.IsValid);
+    }
 }

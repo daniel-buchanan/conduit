@@ -1,7 +1,6 @@
 using conduit.logging;
 using conduit.tests.Handlers;
 using conduit.tests.Stages;
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Xunit;
@@ -36,7 +35,7 @@ public class PipeTests
         var response = await conduit.PushAsync(new TestRequest(), CancellationToken.None);
 
         // Assert
-        response.Should().NotBeNull();
+        Assert.NotNull(response);
     }
     
     [Fact]
@@ -50,7 +49,7 @@ public class PipeTests
         // "Executing stage ..." log also mentions the stage's name, so a looser Contains("LoggingStage")
         // filter would double-count once the stage resolves to its own concrete type (see StageDescriptor).
         _loggerMock.Verify(l => l.Debug(It.Is<string>(s => s.Contains("[LoggingStage] ::"))), Times.Once);
-        response.Should().NotBeNull();
+        Assert.NotNull(response);
     }
     
     [Fact]
@@ -62,7 +61,7 @@ public class PipeTests
 
         // Assert
         _loggerMock.Verify(l => l.Verbose(It.Is<string>(s => s.Contains(nameof(TestRequestHandler)))), Times.Once);
-        response.Should().NotBeNull();
+        Assert.NotNull(response);
     }
     
     [Fact]
@@ -73,9 +72,9 @@ public class PipeTests
         var response = await conduit.PushWithDebugAsync(new TestRequest(), CancellationToken.None);
 
         // Assert: timing values depend on the machine, so only their presence and ordering are checked.
-        response.Response.Should().NotBeNull();
-        response.OverallDurationMs.Should().BeGreaterThanOrEqualTo(0);
-        response.Metrics.Select(m => m.Index).Should().Equal(0, 1);
+        Assert.NotNull(response.Response);
+        Assert.InRange(response.OverallDurationMs, 0, long.MaxValue);
+        Assert.Equal(new[] { 0, 1 }, response.Metrics.Select(m => m.Index));
     }
 }
 

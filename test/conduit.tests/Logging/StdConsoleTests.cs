@@ -1,5 +1,4 @@
 using conduit.logging;
-using FluentAssertions;
 using Xunit;
 
 namespace conduit.tests.Logging;
@@ -21,7 +20,7 @@ public class StdConsoleTests
         logger.Out.WriteLine(testMessage);
         
         // Assert
-        loggedMessage.Should().Be(testMessage);
+        Assert.Equal(testMessage, loggedMessage);
     }
     
     [Theory]
@@ -42,7 +41,7 @@ public class StdConsoleTests
         logger.Out.WriteLine(template, parameters);
         
         // Assert
-        loggedMessage.Should().Be(testMessage);
+        Assert.Equal(testMessage, loggedMessage);
     }
     
     [Theory]
@@ -63,7 +62,7 @@ public class StdConsoleTests
         logger.Error.WriteLine(template, parameters);
         
         // Assert
-        loggedMessage.Should().Be(testMessage);
+        Assert.Equal(testMessage, loggedMessage);
     }
     
     [Fact]
@@ -81,6 +80,6 @@ public class StdConsoleTests
         logger.Error.WriteLine(testMessage);
         
         // Assert
-        loggedMessage.Should().Be(testMessage);
+        Assert.Equal(testMessage, loggedMessage);
     }
 }

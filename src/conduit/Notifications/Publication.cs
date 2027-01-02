@@ -13,7 +13,7 @@ namespace conduit.Notifications;
 /// binds and wraps each one, hands them to the <see cref="IManifold"/>, and turns what fails into what the caller sees.
 /// </summary>
 /// <param name="provider">The caller's service provider, used to resolve outlets, the manifold and the logger.</param>
-internal sealed class Publisher(IServiceProvider provider)
+internal sealed class Publication(IServiceProvider provider)
 {
     /// <summary>
     /// Runs every outlet for the notification's runtime type, base classes and interfaces (most specific first) through the registered <see cref="IManifold"/>.
@@ -136,7 +136,7 @@ internal sealed class Publisher(IServiceProvider provider)
     /// <see cref="TargetInvocationException"/>.
     /// </summary>
     private static Func<object, object, CancellationToken, Task> OutletInvoker(Type notificationType)
-        => OutletInvokers.GetOrAdd(notificationType, n => (Func<object, object, CancellationToken, Task>)typeof(Publisher)
+        => OutletInvokers.GetOrAdd(notificationType, n => (Func<object, object, CancellationToken, Task>)typeof(Publication)
             .GetMethod(nameof(RunOutlet), BindingFlags.NonPublic | BindingFlags.Static)!
             .MakeGenericMethod(n)
             .CreateDelegate(typeof(Func<object, object, CancellationToken, Task>)));

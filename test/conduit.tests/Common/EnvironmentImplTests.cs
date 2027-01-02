@@ -1,5 +1,4 @@
 using conduit.common;
-using FluentAssertions;
 using Xunit;
 
 namespace conduit.tests.Common;
@@ -25,21 +24,21 @@ public class EnvironmentImplTests
     [Fact]
     public void LogLevel_ReadsTheLogLevelVariablesValue()
         => WithVariable(EnvironmentImpl.LogLevelVariable, nameof(LoggingLevel.Debug),
-            () => new EnvironmentImpl().LogLevel.Should().Be(LoggingLevel.Debug));
+            () => Assert.Equal(LoggingLevel.Debug, new EnvironmentImpl().LogLevel));
 
     [Fact]
     public void LogLevel_FallsBackToInfo_WhenValueIsNotALevel()
         => WithVariable(EnvironmentImpl.LogLevelVariable, "not-a-level",
-            () => new EnvironmentImpl().LogLevel.Should().Be(LoggingLevel.Info));
+            () => Assert.Equal(LoggingLevel.Info, new EnvironmentImpl().LogLevel));
 
     [Fact]
     public void Environment_ReadsTheEnvironmentVariablesValue()
         => WithVariable(EnvironmentImpl.EnvironmentNameVariable, nameof(EnvironmentName.Production),
-            () => new EnvironmentImpl().Environment.Should().Be(EnvironmentName.Production));
+            () => Assert.Equal(EnvironmentName.Production, new EnvironmentImpl().Environment));
 
     [Fact]
     public void GetEnvironmentVariables_ReturnsProcessVariables()
         => WithVariable("CONDUIT_TEST_VARIABLE", "expected",
-            () => new EnvironmentImpl().GetEnvironmentVariables()
-                .Should().Contain("CONDUIT_TEST_VARIABLE", "expected"));
+            () => Assert.Contains(new KeyValuePair<string, string>("CONDUIT_TEST_VARIABLE", "expected"),
+                new EnvironmentImpl().GetEnvironmentVariables()));
 }

@@ -203,4 +203,40 @@ public class PropertyNameExtractionTests
         protected override void AddRules(IRuleBuilder<BuggyGetterRequest> ruleBuilder)
             => ruleBuilder.Should(x => x.Broken).NotBe().Null();
     }
+
+    public class Stay
+    {
+        public DateTime? CheckIn { get; set; }
+    }
+
+    public class NullableValueTypeRequest : IRequest<object>
+    {
+        public Stay? Stay { get; set; }
+    }
+
+    public class NullableValueTypeValidator : ModelValidator<NullableValueTypeRequest, object>
+    {
+        protected override void AddRules(IRuleBuilder<NullableValueTypeRequest> ruleBuilder)
+            => ruleBuilder.Should(x => x.Stay!.CheckIn!.Value.Year).Be().EqualTo(2027, "Year must be 2027.");
+    }
+
+    [Theory]
+    [InlineData(2027, true)]
+    [InlineData(2026, false)]
+    [InlineData(null, false)]
+    public void Should_Walk_Through_A_Nullable_Value_Type_In_The_Middle_Of_The_Chain(int? year, bool expectValid)
+    {
+        // Arrange: a null DateTime? partway down the chain stops the walk, as a null reference does (ADR-0013).
+        var request = new NullableValueTypeRequest
+        {
+            Stay = new Stay { CheckIn = year is null ? null : new DateTime(year.Value, 1, 1) },
+        };
+
+        // Act
+        var result = new NullableValueTypeValidator().Validate(request);
+
+        // Assert
+        Assert.Equal(expectValid, result.IsValid);
+        if (!expectValid) Assert.Equal("Stay.CheckIn.Value.Year", result.Errors![0].PropertyName);
+    }
 }

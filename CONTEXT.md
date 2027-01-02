@@ -5,11 +5,15 @@ A MediatR-style request/response mediator for .NET: consumers define `IRequest<T
 ## Language
 
 **Conduit**:
-The single facade a consumer depends on to send a request and await its response. Resolves the right `Pipe` for the request/response type pair at runtime.
+The single facade a consumer depends on to push a request and await its response, and to publish notifications; it is both a `Pump` and a `Sprinkler`. Resolves the right `Pipe` for the request/response type pair at runtime.
 
 **Push**:
 The verb for sending a request through the Conduit and awaiting its response (`PushAsync`). Deliberately not called `Send` (MediatR's term) — Conduit leans into its own plumbing metaphor (Conduit → Pipe → Stage), where you push a request down a pipe. `PushObjectAsync` pushes a request held as `object`, its response type found at runtime; it has its own name rather than being a `PushAsync` overload, so a typed request never falls into it (ADR-0023).
 _Avoid_: Send, Dispatch.
+
+**Pump / Sprinkler**:
+The two halves of the `Conduit`, for code that needs only one (ADR-0029). A `Pump` (`IPump`) pushes requests and returns their responses, MediatR's `ISender`. A `Sprinkler` (`ISprinkler`) publishes `Notification`s to `Outlet`s, MediatR's `IPublisher`. `IConduit` is both.
+_Avoid_: Sender, publisher.
 
 **Pipe**:
 The full ordered sequence of `Stage`s that a single `(TRequest, TResponse)` type pair runs through, from pre-execution through the `Handler` to post-execution. Exactly one `Pipe` may be registered per type pair (`PipeAlreadyRegisteredException` on duplicate) — Conduit is a strict 1:1 request/response mediator, not a pub/sub event bus.
