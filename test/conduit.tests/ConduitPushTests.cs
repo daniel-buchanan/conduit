@@ -111,4 +111,13 @@ public class ConduitPushTests
         await Assert.ThrowsAsync<conduit.Exceptions.PipeNotFoundException>(() => conduit.PushObjectAsync(new UnregisteredRequest()));
         await Assert.ThrowsAsync<conduit.Exceptions.PipeNotFoundException>(() => conduit.PushObjectWithDebugAsync(new UnregisteredRequest()));
     }
+
+    [Fact]
+    public async Task PushAsync_Throws_ArgumentNullException_For_A_Null_Request()
+    {
+        var conduit = _provider.GetRequiredService<IConduit>();
+
+        Assert.Equal("request", (await Assert.ThrowsAsync<ArgumentNullException>(() => conduit.PushAsync<TestResponse>(null!))).ParamName);
+        Assert.Equal("request", (await Assert.ThrowsAsync<ArgumentNullException>(() => conduit.PushWithDebugAsync<TestResponse>(null!))).ParamName);
+    }
 }

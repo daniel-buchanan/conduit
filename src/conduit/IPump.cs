@@ -16,6 +16,7 @@ public interface IPump
     /// <param name="request">The request to be processed.</param>
     /// <param name="cancellationToken">A cancellation token to observe while waiting for the task to complete.</param>
     /// <returns>A task that represents the asynchronous operation, returning the response.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
     /// <exception cref="PipeNotFoundException">Thrown when a suitable pipe for the request type cannot be found.</exception>
     Task<TResponse?> PushAsync<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
         where TResponse : class;
@@ -27,6 +28,7 @@ public interface IPump
     /// <param name="request">The request to push.</param>
     /// <param name="cancellationToken">A cancellation token to observe while waiting for the task to complete.</param>
     /// <returns>A task that represents the asynchronous operation, returning the response wrapped in debugging information.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
     /// <exception cref="PipeNotFoundException">Thrown when a suitable pipe for the request type cannot be found.</exception>
     Task<DebugResult<TResponse?>> PushWithDebugAsync<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
         where TResponse : class;

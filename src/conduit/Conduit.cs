@@ -88,6 +88,8 @@ public class Conduit(IServiceProvider provider) : IConduit
         CancellationToken cancellationToken = default)
         where TResponse : class
     {
+        if (request is null) throw new ArgumentNullException(nameof(request));
+
         var requestType = request.GetType();
         var responseType = typeof(TResponse);
         var pipeType = typeof(IPipe<,>);
