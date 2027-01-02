@@ -51,6 +51,12 @@ public class ValueTypeResponseTests
         }
     }
 
+    public class PassingValve : IValve<CountRequest, int>
+    {
+        public async Task<Optional<int>> ExecuteAsync(CountRequest request, Downstream<int> downstream, CancellationToken cancellationToken)
+            => await downstream(cancellationToken);
+    }
+
     public class ClosedValve : IValve<CountRequest, int>
     {
         public Task<Optional<int>> ExecuteAsync(CountRequest request, Downstream<int> downstream, CancellationToken cancellationToken)
@@ -162,5 +168,24 @@ public class ValueTypeResponseTests
         var response = await conduit.PushAsync(new CountRequest(5));
 
         Assert.Equal(0, response);
+    }
+
+    [Fact]
+    public async Task PushAsync_Should_Pass_A_Zero_Response_Through_A_Valve()
+    {
+        var (conduit, seen) = BuildConduitWithSeen(c => c
+            .AddValve(typeof(PassingValve))
+            .RegisterPipe<CountRequest, int>(p =>
+            {
+                p.AddHandler<CountHandler>();
+                p.AddStage<RecordingStage>();
+            }));
+
+        var response = await conduit.PushAsync(new CountRequest(0));
+
+        Assert.Equal(0, response);
+        var current = Assert.Single(seen.Responses);
+        Assert.True(current.HasValue);
+        Assert.Equal(0, current.Value);
     }
 }

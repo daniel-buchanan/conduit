@@ -81,9 +81,10 @@ public static class StageMaterializer
         catch (ArgumentException)
         {
             // Arity and nulls are ruled out above, so this is MakeGenericType's signal for a constraint violation.
-            if (response.IsValueType && RequiresReferenceResponse(stageType))
+            var responseParameter = stageType.GetGenericArguments()[1]; // positional: (TRequest, TResponse[, THandler])
+            if (response.IsValueType && RequiresReferenceType(responseParameter))
                 throw new InvalidOperationException(
-                    $"{stageType.Name} declares where TResponse : class, so it can't apply to the pipe for " +
+                    $"{stageType.Name} declares where {responseParameter.Name} : class, so it can't apply to the pipe for " +
                     $"{request.Name}, whose response {response.Name} is a value type. Skipping it would silently " +
                     "leave it out of that pipe. Remove the constraint, which responses no longer need, or scope " +
                     "the stage with a marker interface instead (ADR-0031).");
@@ -91,7 +92,7 @@ public static class StageMaterializer
         }
     }
 
-    private static bool RequiresReferenceResponse(Type stageType)
-        => (stageType.GetGenericArguments()[1].GenericParameterAttributes
+    private static bool RequiresReferenceType(Type genericParameter)
+        => (genericParameter.GenericParameterAttributes
             & System.Reflection.GenericParameterAttributes.ReferenceTypeConstraint) != 0;
 }

@@ -71,6 +71,10 @@ public class ConstrainedDefaultStageTests
         where TRequest : class, IRequest<TResponse>
         where TResponse : class;
 
+    public class RenamedReferenceResponseOnlyStage<TIn, TOut>(ILog logger) : MarkerStage<TIn, TOut>(logger)
+        where TIn : class, IRequest<TOut>
+        where TOut : class;
+
     public class ReferenceResponseOnlyValve<TRequest, TResponse> : IValve<TRequest, TResponse>
         where TRequest : class, IRequest<TResponse>
         where TResponse : class
@@ -250,5 +254,14 @@ public class ConstrainedDefaultStageTests
         var response = await conduit.PushAsync(new TestRequest { Message = "hi" });
 
         Assert.Equal("hi", response!.Value);
+    }
+
+    [Fact]
+    public async Task The_Reference_Response_Failure_Should_Name_The_Stages_Own_Type_Parameter()
+    {
+        var conduit = Build(typeof(RenamedReferenceResponseOnlyStage<,>), c => c.RegisterHandler<CountRequest, int, CountRequestHandler>());
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => conduit.PushAsync(new CountRequest()));
+        Assert.Contains("where TOut : class", ex.Message);
     }
 }
